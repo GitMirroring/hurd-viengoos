@@ -1,5 +1,13 @@
 2008-11-19  Neal H. Walfield  <neal@gnu.org>
 
+	* configure.ac (--enable-l4-abi): Remove option.
+	(l4_abi): Set to x2 if building for x86.
+	(l4_abi_x2): Set to tru if building for x86.
+	(USE_L4): Define if l4_abi is not false.
+	* README: Update build instructions.
+
+2008-11-19  Neal H. Walfield  <neal@gnu.org>
+
 	* README: Update build instructions.
 
 2008-11-19  Neal H. Walfield  <neal@gnu.org>

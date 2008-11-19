@@ -11,12 +11,10 @@ Building the code is straightforward:
 $ autoreconf -i
 $ mkdir test build
 $ cd test/
-$ ../configure --enable-l4-abi=x2 \
-	--host=x86_64-pc-viengoos-gnu --enable-tests
+$ ../configure --host=x86_64-pc-viengoos-gnu --enable-tests
 $ make check
 $ cd ../build/
-$ ../configure --enable-l4-abi=x2 \
-	--host=x86_64-pc-viengoos-gnu --with-newlib
+$ ../configure --host=x86_64-pc-viengoos-gnu --with-newlib
 $ make [to build the cross compiler]
 $ make [to build Viengoos proper]
 $ mkdir /l4/boot
