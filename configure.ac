@@ -272,6 +272,12 @@ CHECK_CPPFLAGS="\
 	-I${ABS_BUILDDIR}/sysroot/include -I${ABS_SRCDIR}/libc-parts"
 CHECK_CFLAGS="-std=gnu99 -Wall -g -O2 $libc_cv_gnu89_inline"
 
+if test $l4_abi != false
+then
+  USER_CPPFLAGS="$USER_CPPFLAGS -DUSE_L4"
+  KERNEL_CPPFLAGS="KERNEL_CPPFLAGS -DUSE_L4"
+fi
+
 AC_SUBST(USER_CPPFLAGS)
 AC_SUBST(USER_CFLAGS)
 AC_SUBST(USER_LDFLAGS)

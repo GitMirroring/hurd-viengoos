@@ -1,5 +1,11 @@
 2008-11-19  Neal H. Walfield  <neal@gnu.org>
 
+	* configure.ac (USER_CPPFLAGS): If $l4_api is not false, add
+	-DUSE_L4.
+	(KERNEL_CPPFLAGS): Likewise.
+
+2008-11-19  Neal H. Walfield  <neal@gnu.org>
+
 	* configure.ac (--enable-l4-abi): Remove option.
 	(l4_abi): Set to x2 if building for x86.
 	(l4_abi_x2): Set to tru if building for x86.
