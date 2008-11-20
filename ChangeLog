@@ -1,3 +1,8 @@
+2008-11-20  Neal H. Walfield  <neal@gnu.org>
+
+	* configure.ac: Don't look for inkscape.
+	* README: Don't mention inkscape.
+
 2008-11-19  Neal H. Walfield  <neal@gnu.org>
 
 	* configure.ac (USER_CPPFLAGS): If $l4_api is not false, add
