@@ -18,6 +18,7 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#if 0
 #include "memory.h"
 #include "pager.h"
 #include "activity.h"
@@ -439,3 +440,4 @@ memory_frame_free (l4_word_t addr)
 
   zfree (addr, PAGESIZE);
 }
+#endif

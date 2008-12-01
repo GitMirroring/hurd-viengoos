@@ -18,6 +18,7 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#if 0
 #include <assert.h>
 #include <hurd/stddef.h>
 
@@ -182,3 +183,4 @@ cap_shootdown (struct activity *activity, struct cap *root)
 
   doit (root, ADDR_BITS);
 }
+#endif

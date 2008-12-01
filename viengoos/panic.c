@@ -39,6 +39,7 @@ panic_ (const char *func, int line, const char *fmt, ...)
   putchar ('\n');
   va_end (ap);
 
+#if 0
   void *a[10];
   int count = backtrace (a, sizeof (a) / sizeof (a[0]));
   int i;
@@ -46,6 +47,7 @@ panic_ (const char *func, int line, const char *fmt, ...)
   for (i = 0; i < count; i ++)
     printf ("%p ", a[i]);
   printf ("\n");
+#endif
 
   debugger ();
   shutdown_machine ();

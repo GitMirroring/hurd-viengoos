@@ -23,7 +23,6 @@
 
 #ifndef ASM
 
-#include <l4/types.h>
 #include <assert.h>
 
 /* Safe printf and putchar routines.  In particular, they don't call malloc and
@@ -73,8 +72,6 @@ extern int output_debug;
 
 #endif /* do_debug.  */
 
-#include <l4/thread.h>
-
 /* Print a debug message if DEBUG_COND is true.  */
 #define debug(level, fmt, ...)						\
   do									\
@@ -83,7 +80,7 @@ extern int output_debug;
       extern int S_PRINTF (const char *, ...);				\
       do_debug (level)							\
         S_PRINTF ("%s (%x):%s:%d: " fmt "\n",				\
-		   program_name, l4_myself (), __func__, __LINE__,	\
+		   program_name, 0, __func__, __LINE__,	\
 		   ##__VA_ARGS__);					\
     }									\
   while (0)
@@ -102,6 +99,9 @@ extern void __attribute__ ((__noreturn__, format (printf, 3, 4)))
    them and everyone includes this header file.  We should put them
    somewhere else.  */
 #if i386
+#define PAGESIZE 0x1000
+#define PAGESIZE_LOG2 12
+#elif __x86_64__
 #define PAGESIZE 0x1000
 #define PAGESIZE_LOG2 12
 #else

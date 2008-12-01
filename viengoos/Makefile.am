@@ -18,8 +18,13 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 if ARCH_IA32
+  arch=ia32
   ARCH_SOURCES = multiboot.h ia32-crt0.S ia32-cmain.c \
     ia32-output.c output-vga.c output-serial.c ia32-shutdown.c
+endif
+if ARCH_X86_64
+  arch=x86_64
+  ARCH_SOURCES = multiboot.h sysdeps/generic/output-vga.c sysdeps/generic/output-serial.c sysdeps/x86_64/x86_64-output.c
 endif
 
 bootdir = $(prefix)/boot
@@ -55,13 +60,15 @@ viengoos_SOURCES = $(ARCH_SOURCES)		\
 	pager.h pager.c				\
 	list.h
 
+#viengoos_LDADD = \
+#	../libhurd-btree/libhurd-btree.a \
+#	../libhurd-ihash/libhurd-ihash-nomalloc.a \
+#	../libhurd-mm/libas-kernel.a \
+#	../libc-parts/libc-kernel.a \
+#	../libhurd-mm/libas-kernel.a \
+#	../newlib/libc-routines.a \
+#	-lgcc
 viengoos_LDADD = \
-	../libhurd-btree/libhurd-btree.a \
-	../libhurd-ihash/libhurd-ihash-nomalloc.a \
-	../libhurd-mm/libas-kernel.a \
-	../libc-parts/libc-kernel.a \
-	../libhurd-mm/libas-kernel.a \
-	../newlib/libc-routines.a \
 	-lgcc
 viengoos_LDFLAGS = -u_start -e_start -N -nostdlib \
 	-Ttext=@HURD_RM_LOAD_ADDRESS@

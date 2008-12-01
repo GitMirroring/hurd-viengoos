@@ -21,12 +21,10 @@
 #ifndef RM_BOOT_MODULES_H
 #define RM_BOOT_MODULES_H
 
-#include <l4.h>
-
 struct boot_module
 {
-  l4_word_t start;
-  l4_word_t end;
+  unsigned long start;
+  unsigned long end;
   char *command_line;
 };
 

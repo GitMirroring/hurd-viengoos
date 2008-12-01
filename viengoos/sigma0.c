@@ -21,6 +21,7 @@
 #include <config.h>
 #endif
 
+#if 0
 #include <l4.h>
 
 #include <hurd/stddef.h>
@@ -146,3 +147,4 @@ sigma0_get_any (unsigned int size)
   l4_msg_get_map_item (msg, 0, &map_item);
   return l4_map_item_snd_fpage (map_item);
 }
+#endif

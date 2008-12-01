@@ -18,6 +18,7 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#if 0
 #include <l4.h>
 #include <l4/pagefault.h>
 #include <hurd/cap.h>
@@ -1952,3 +1953,4 @@ server_loop (void)
   /* Should never return.  */
   panic ("server_loop returned!");
 }
+#endif

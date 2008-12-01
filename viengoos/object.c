@@ -18,6 +18,7 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#if 0
 #include <l4.h>
 #include <string.h>
 #include <hurd/stddef.h>
@@ -1271,3 +1272,4 @@ object_wait_queue_dequeue (struct activity *activity, struct thread *thread)
 
   object_wait_queue_check (activity, thread);
 }
+#endif

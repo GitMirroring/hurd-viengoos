@@ -31,14 +31,14 @@ else
 endif
 
 if TRAVERSE_HIERARCHY
-SUBDIRS = libl4 platform				\
+SUBDIRS = platform viengoos				\
 	$(LIBC_SUBDIRS)	$(NEWLIB_SUBDIRS)		\
 	hurd libhurd-ihash libhurd-btree libbitarray	\
 	libhurd-slab					\
 	libpthread					\
 	libhurd-mm					\
 	libc-parts					\
-	laden viengoos					\
+	laden						\
 	.						\
 	ruth						\
 	benchmarks					\

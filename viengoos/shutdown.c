@@ -22,8 +22,6 @@
 #include <config.h>
 #endif
 
-#include <l4.h>
-
 #include "output.h"
 
 #ifdef _L4_TEST_ENVIRONMENT
@@ -51,10 +49,15 @@ reset (void)
 void
 halt (void)
 {
+#if 0
 #ifdef _L4_TEST_ENVIRONMENT
   abort ();
 #else
   l4_sleep (L4_NEVER);
+#endif
+#else
+  printf("halt unimplemented!");
+  while (1);
 #endif
 }
 
@@ -62,6 +65,7 @@ halt (void)
 void
 shutdown_machine (void)
 {
+#if 0
   if (shutdown_reset)
     {
       l4_time_t timespec = l4_time_period (SLEEP_TIME * 1000UL * 1000UL);
@@ -82,4 +86,7 @@ shutdown_machine (void)
   printf ("Unable to halt this machine.\n");
   while (1)
     ;
+#else
+  halt ();
+#endif
 }

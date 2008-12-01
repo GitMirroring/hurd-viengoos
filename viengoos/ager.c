@@ -18,6 +18,7 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#if 0
 #include <l4/space.h>
 #include <l4/schedule.h>
 #include "mutex.h"
@@ -700,3 +701,4 @@ ager_loop (void)
       l4_receive_timeout (viengoos_tid, timeout);
     }
 }
+#endif

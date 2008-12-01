@@ -18,6 +18,7 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
+#if 0
 #include <l4.h>
 #include <l4/thread-start.h>
 #include <hurd/ihash.h>
@@ -581,3 +582,4 @@ thread_raise_exception (struct activity *activity,
 	     thread->tid, string, c);
     }
 }
+#endif

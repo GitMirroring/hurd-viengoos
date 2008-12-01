@@ -42,7 +42,6 @@
 #else
 
 # ifndef NDEBUG
-#include <l4/thread.h>
 
 #  define assertx(__ax_expr, __ax_fmt, ...)				\
   do {									\
@@ -52,7 +51,7 @@
     if (! (__ax_expr))							\
       {									\
 	S_PRINTF ("%s (%x):%s:%s:%d: %s failed",			\
-		program_name, l4_myself (),				\
+		program_name, 0,				\
 		__FILE__, __func__, __LINE__,				\
 		#__ax_expr);						\
 	if ((__ax_fmt) && *(__ax_fmt))					\
