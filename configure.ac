@@ -317,6 +317,10 @@ AC_CONFIG_FILES([Makefile
 		 libhurd-mm/Makefile
                  laden/Makefile
 		 viengoos/Makefile
+		 viengoos/sysdeps/Makefile
+		 viengoos/sysdeps/generic/Makefile
+		 viengoos/sysdeps/x86_64/Makefile
+		 viengoos/sysdeps/ia32/Makefile
 		 libc/Makefile
 		 newlib/Makefile
 		 hieronymus/Makefile

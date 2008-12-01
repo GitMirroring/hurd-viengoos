@@ -17,19 +17,10 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-if ARCH_IA32
-  arch=ia32
-  ARCH_SOURCES = multiboot.h ia32-crt0.S ia32-cmain.c \
-    ia32-output.c output-vga.c output-serial.c ia32-shutdown.c
-endif
-if ARCH_X86_64
-  arch=x86_64
-  ARCH_SOURCES = multiboot.h sysdeps/generic/output-vga.c sysdeps/generic/output-serial.c sysdeps/x86_64/x86_64-output.c
-endif
-
 bootdir = $(prefix)/boot
 if ! ENABLE_TESTS
 boot_PROGRAMS = viengoos
+SUBDIRS = sysdeps
 
 all-local: viengoos.stripped
 viengoos.stripped: viengoos
@@ -39,7 +30,7 @@ endif
 # We need the libc headers for errno.h -I$(LIBC)/include 
 viengoos_CPPFLAGS = $(KERNEL_CPPFLAGS)
 viengoos_CFLAGS = $(KERNEL_CFLAGS)
-viengoos_SOURCES = $(ARCH_SOURCES)		\
+viengoos_SOURCES =                              \
 	output.h output.c output-none.c		\
 	debug.h debug.c				\
 	shutdown.h shutdown.c			\
@@ -69,7 +60,9 @@ viengoos_SOURCES = $(ARCH_SOURCES)		\
 #	../newlib/libc-routines.a \
 #	-lgcc
 viengoos_LDADD = \
-	-lgcc
+        sysdeps/x86_64/libkernel-arch.a \
+        sysdeps/generic/libkernel-generic.a \
+        -lgcc
 viengoos_LDFLAGS = -u_start -e_start -N -nostdlib \
 	-Ttext=@HURD_RM_LOAD_ADDRESS@
 

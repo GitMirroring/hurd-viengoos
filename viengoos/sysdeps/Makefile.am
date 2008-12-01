@@ -1,0 +1,7 @@
+if ARCH_IA32
+  ARCH_SUBDIR = ia32
+endif
+if ARCH_X86_64
+  ARCH_SUBDIR = x86_64
+endif
+SUBDIRS = generic $(ARCH_SUBDIR)
