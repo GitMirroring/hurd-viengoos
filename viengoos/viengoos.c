@@ -321,6 +321,7 @@ main (int argc, char *argv[])
 
   s_printf ("If the following fails, you failed to patch L4 or libl4.  "
 	    "Reread the README.\n");
+  while(1);
 
   // TODO
 #if 0
@@ -331,6 +332,16 @@ main (int argc, char *argv[])
   /* And, start serving requests.  */
   server_loop ();
 #endif
+}
+
+int backtrace (void **a, int b)
+{
+  panic ("unimplemented: backrace\n");
+}
+
+void _exit (int a)
+{
+  panic ("unimplemented: _exit\n");
 }
 
 /* temporary errno location */

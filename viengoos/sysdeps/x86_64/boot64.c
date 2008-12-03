@@ -21,12 +21,124 @@
 #include <config.h>
 #endif
 
+#include <alloca.h>
+#include <string.h>
+
+#include "assert.h"
 #include "output.h"
-extern struct output_driver vga_output;
+#include "x86-64.h"
+
+#include "../generic/multiboot.h"
+
+/* XXX move to multiboot.h? */
+#define MULTIBOOT_INFO_FLAG_MEM              0
+#define MULTIBOOT_INFO_FLAG_BOOTDEV          1
+#define MULTIBOOT_INFO_FLAG_CMDLINE          2
+#define MULTIBOOT_INFO_FLAG_MODS             3
+#define MULTIBOOT_INFO_FLAG_SYMTAB_AOUT      4
+#define MULTIBOOT_INFO_FLAG_ELF_SHT          5
+#define MULTIBOOT_INFO_FLAG_MMAP             6
+#define MULTIBOOT_INFO_FLAG_DRIVES           7
+#define MULTIBOOT_INFO_FLAG_CONFIG_TAB       8
+#define MULTIBOOT_INFO_FLAG_BOOT_LOADER_NAME 9
+#define MULTIBOOT_INFO_FLAG_APM_TAB          10
+#define MULTIBOOT_INFO_FLAG_GRAPHICS_TAB     11
+
+/* XXX move to common header?
+   Check if the bit BIT in FLAGS is set.  */
+#define CHECK_FLAG(flags,bit)	((flags) & (1ul << (bit)))
+
+
+/* The multiboot info. */
+static multiboot_info_t* boot_info;
+
+int main (int argc, char *argv[]);
 void
-cmain (unsigned magic, unsigned addr)
+cmain (uint32_t magic, uint32_t addr)
 {
-   vga_output.init(0,0);
-   vga_output.putchar(0,'h');
-   while (1);
+  /* make sure we are running in long mode */
+  word_t efer = x86_64_rdmsr (X86_64_MSR_EFER);
+  assert (efer & X86_64_EFER_LMA);
+
+  boot_info = (multiboot_info_t*)(word_t)addr;
+
+  /* panic _should_ try to do something useful even though it is not yet
+     initialized */
+
+  if (magic != MULTIBOOT_BOOTLOADER_MAGIC)
+    panic ("invalid magic number: 0x%x", magic);
+
+  if (!CHECK_FLAG (boot_info -> flags, MULTIBOOT_INFO_FLAG_MEM)
+      && !CHECK_FLAG (boot_info -> flags, MULTIBOOT_INFO_FLAG_MMAP))
+    panic ("bootloader did not provide a memory map");
+
+  int argc;
+  char** argv;
+
+  if (CHECK_FLAG (boot_info->flags, 2))
+    {
+      /* A command line was passed.  */
+      char *cmdline;
+      char *str;
+      int nr = 0;
+
+      /* We make a copy so that we leave the multiboot structure
+	 completely intact for the root task.  */
+      cmdline = alloca (strlen ((char *)(word_t)boot_info->cmdline) + 1);
+      strcpy (cmdline, (char *)(word_t)boot_info->cmdline);
+
+      str = cmdline;
+  
+      /* First time around we count the number of arguments.  */
+      argc = 1;
+      while (*str && *str == ' ')
+	str++;
+
+      while (*str)
+	if (*(str++) == ' ')
+	  {
+	    while (*str && *str == ' ')
+	      str++;
+	    if (*str)
+	      argc++;
+	  }
+
+      /* We are allowed to allocate the command line vector on the
+	 stack, as boot data.  */
+      argv = alloca (sizeof (char *) * (argc + 1));
+
+      /* Second time around we fill in the argv.  */
+      str = cmdline;
+
+      while (*str && *str == ' ')
+	str++;
+      argv[nr++] = str;
+
+      while (*str)
+	{
+	  if (*str == ' ')
+	    {
+	      *(str++) = '\0';
+	      while (*str && *str == ' ')
+		str++;
+	      if (*str)
+		argv[nr++] = str;
+	    }
+	  else
+	    str++;
+	}
+      argv[nr] = 0;
+    }
+  else
+    {
+      argc = 1;
+
+      argv = alloca (sizeof (char *) * 2);
+      argv[0] = "viengoos";
+      argv[1] = 0;
+    }
+
+  main (argc, argv);
+
+  /* never reached */
 }
