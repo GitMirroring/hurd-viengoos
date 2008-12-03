@@ -63,8 +63,7 @@ viengoos_LDADD = \
         sysdeps/x86_64/libkernel-arch.a \
         sysdeps/generic/libkernel-generic.a \
         -lgcc
-viengoos_LDFLAGS = -u_start -e_start -N -nostdlib \
-	-Ttext=@HURD_RM_LOAD_ADDRESS@
+viengoos_LDFLAGS = -N -nostdlib -T $(srcdir)/sysdeps/x86_64/kernel.lds
 
 TESTS = t-as t-activity t-link t-guard
 check_PROGRAMS = $(TESTS)

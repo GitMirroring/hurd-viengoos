@@ -274,6 +274,13 @@ then
   KERNEL_CPPFLAGS="$KERNEL_CPPFLAGS -DUSE_L4"
 fi
 
+# XXX move to x86_64-specific file?
+if test $arch_x86_64 != false
+then
+  KERNEL_CPPFLAGS="$KERNEL_CPPFLAGS -mno-red-zone -mcmodel=kernel"
+  AC_CHECK_TOOL([OBJCOPY], [objcopy], :)
+fi
+
 AC_SUBST(USER_CPPFLAGS)
 AC_SUBST(USER_CFLAGS)
 AC_SUBST(USER_LDFLAGS)
