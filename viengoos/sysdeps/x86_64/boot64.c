@@ -57,10 +57,10 @@ void
 cmain (uint32_t magic, uint32_t addr)
 {
   /* make sure we are running in long mode */
-  word_t efer = x86_64_rdmsr (X86_64_MSR_EFER);
+  uintptr_t efer = x86_64_rdmsr (X86_64_MSR_EFER);
   assert (efer & X86_64_EFER_LMA);
 
-  boot_info = (multiboot_info_t*)(word_t)addr;
+  boot_info = (multiboot_info_t*)(uintptr_t)addr;
 
   /* panic _should_ try to do something useful even though it is not yet
      initialized */
@@ -84,8 +84,8 @@ cmain (uint32_t magic, uint32_t addr)
 
       /* We make a copy so that we leave the multiboot structure
 	 completely intact for the root task.  */
-      cmdline = alloca (strlen ((char *)(word_t)boot_info->cmdline) + 1);
-      strcpy (cmdline, (char *)(word_t)boot_info->cmdline);
+      cmdline = alloca (strlen ((char *)(uintptr_t)boot_info->cmdline) + 1);
+      strcpy (cmdline, (char *)(uintptr_t)boot_info->cmdline);
 
       str = cmdline;
   

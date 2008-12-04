@@ -17,6 +17,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+if ARCH_IA32
+  arch=ia32
+endif
+if ARCH_X86_64
+  arch=x86_64
+endif
+
 bootdir = $(prefix)/boot
 if ! ENABLE_TESTS
 boot_PROGRAMS = viengoos
@@ -60,10 +67,10 @@ viengoos_SOURCES =                              \
 #	../newlib/libc-routines.a \
 #	-lgcc
 viengoos_LDADD = \
-        sysdeps/x86_64/libkernel-arch.a \
+        sysdeps/${arch}/libkernel-arch.a \
         sysdeps/generic/libkernel-generic.a \
         -lgcc
-viengoos_LDFLAGS = -N -nostdlib -T $(srcdir)/sysdeps/x86_64/kernel.lds
+viengoos_LDFLAGS = -N -nostdlib -T $(srcdir)/sysdeps/${arch}/kernel.lds
 
 TESTS = t-as t-activity t-link t-guard
 check_PROGRAMS = $(TESTS)

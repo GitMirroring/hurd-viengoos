@@ -23,11 +23,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* XXX move somewhere better? */
-typedef unsigned long word_t;
-#define ATTR_INLINE	__attribute__((__always_inline__))
-#define ATTR_PACKED	__attribute__((__packed__))
-
 
 /* rfl (3.1.7) */
 #define X86_64_RFL_IF  (1 << 9)
@@ -35,7 +30,7 @@ typedef unsigned long word_t;
 
 /* read the time stamp counter */
 static inline uint64_t
-ATTR_INLINE
+__attribute__ ((__always_inline__))
 x86_64_rdtsc (void)
 {
   uint64_t eax, edx;
@@ -53,24 +48,24 @@ x86_64_rdtsc (void)
 
 
 /* system segment descriptor */
-typedef struct ATTR_PACKED
+typedef struct __attribute__ ((__packed__))
 {
-  word_t limit_l : 16;
-  word_t base_l  : 24;
-  word_t type    : 4;
-  word_t mbz1    : 1;
-  word_t dpl     : 2;
-  word_t p       : 1;
-  word_t limit_h : 4;
-  word_t avl     : 1;
-  word_t ignored : 2;
-  word_t g       : 1;
-  word_t base_m  : 8;
+  uintptr_t limit_l : 16;
+  uintptr_t base_l  : 24;
+  uintptr_t type    : 4;
+  uintptr_t mbz1    : 1;
+  uintptr_t dpl     : 2;
+  uintptr_t p       : 1;
+  uintptr_t limit_h : 4;
+  uintptr_t avl     : 1;
+  uintptr_t ignored : 2;
+  uintptr_t g       : 1;
+  uintptr_t base_m  : 8;
 
-  word_t base_h  : 32;
-  word_t reserved_ign1 : 8;
-  word_t mbz2    : 5;
-  word_t reserved_ign2 : 19;
+  uintptr_t base_h  : 32;
+  uintptr_t reserved_ign1 : 8;
+  uintptr_t mbz2    : 5;
+  uintptr_t reserved_ign2 : 19;
 } x86_64_sysdesc_t;
 
 /* system segment descriptor types */
@@ -83,7 +78,7 @@ typedef struct ATTR_PACKED
 
 
 /* descriptor registers (tr, [lgi]dtr) */
-typedef struct ATTR_PACKED
+typedef struct __attribute__ ((__packed__))
 {
   uint16_t size;
   uint64_t address;
@@ -100,10 +95,10 @@ typedef struct ATTR_PACKED
 
 /* Set or clear the flags FLAGS in CR0.  */
 static inline void
-ATTR_INLINE
-x86_64_load_cr0 (word_t flags, bool enable)
+__attribute__ ((__always_inline__))
+x86_64_load_cr0 (uintptr_t flags, bool enable)
 {
-  word_t cr0;
+  uintptr_t cr0;
 
   asm volatile ("movq %%cr0, %[cr0]"
 		: [cr0] "=r" (cr0));
@@ -124,10 +119,10 @@ x86_64_load_cr0 (word_t flags, bool enable)
 
 /* Set or clear the flags FLAGS in CR4.  */
 static inline void
-ATTR_INLINE
-x86_64_load_cr4 (word_t flags, bool enable)
+__attribute__ ((__always_inline__))
+x86_64_load_cr4 (uintptr_t flags, bool enable)
 {
-  word_t cr4;
+  uintptr_t cr4;
 
   asm volatile ("movq %%cr4, %[cr4]"
 		: [cr4] "=r" (cr4));
@@ -154,8 +149,8 @@ x86_64_load_cr4 (word_t flags, bool enable)
 
 
 /* functions to access model specific registers */
-static inline word_t
-ATTR_INLINE
+static inline uintptr_t
+__attribute__ ((__always_inline__))
 x86_64_rdmsr (uint32_t msr)
 {
   uint64_t eax, edx;
@@ -166,8 +161,8 @@ x86_64_rdmsr (uint32_t msr)
 
 
 static inline void
-ATTR_INLINE
-x86_64_wrmsr (uint32_t msr, word_t v)
+__attribute__ ((__always_inline__))
+x86_64_wrmsr (uint32_t msr, uintptr_t v)
 {
   uint64_t eax = v, edx = v >> 32;
   asm volatile ("wrmsr" :: "a" (eax), "d" (edx), "c"(msr));
@@ -181,8 +176,8 @@ x86_64_wrmsr (uint32_t msr, word_t v)
 
 /* STAR (6.1.1) */
 static inline void
-ATTR_INLINE
-x86_64_star_set (word_t call_selector, word_t ret_selector)
+__attribute__ ((__always_inline__))
+x86_64_star_set (uintptr_t call_selector, uintptr_t ret_selector)
 {
   x86_64_wrmsr (X86_64_MSR_STAR, ret_selector << 48 | call_selector << 32);
 }

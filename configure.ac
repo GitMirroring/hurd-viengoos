@@ -277,7 +277,7 @@ fi
 # XXX move to x86_64-specific file?
 if test $arch_x86_64 != false
 then
-  KERNEL_CPPFLAGS="$KERNEL_CPPFLAGS -mno-red-zone -mcmodel=kernel"
+  KERNEL_CFLAGS="$KERNEL_CFLAGS -mno-red-zone -mcmodel=kernel"
   AC_CHECK_TOOL([OBJCOPY], [objcopy], :)
 fi
 
