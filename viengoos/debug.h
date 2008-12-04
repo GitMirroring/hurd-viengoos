@@ -28,8 +28,12 @@
 /* Invoke kernel debugger.  */
 #ifdef _L4_TEST_ENVIRONMENT
 #define debugger()
-#else
+#elif defined(USE_L4)
 #define debugger() asm ("int $3");
+#else
+#define debugger() enter_debugger()
 #endif
+
+void enter_debugger (void);
 
 #endif

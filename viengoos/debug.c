@@ -19,5 +19,13 @@
    <http://www.gnu.org/licenses/>.  */
 
 #include "debug.h"
+#include "shutdown.h"
 
 int output_debug;
+
+void
+enter_debugger (void)
+{
+  printf ("Debugger not implemented!\n");
+  shutdown_machine ();
+}

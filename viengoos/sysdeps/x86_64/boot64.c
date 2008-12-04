@@ -142,3 +142,11 @@ cmain (uint32_t magic, uint32_t addr)
 
   /* never reached */
 }
+
+/* XXX move somewhere better */
+#include "arch.h"
+void
+arch_sleep (uint64_t n)
+{
+  panic ("not implemented: arch_sleep");
+}

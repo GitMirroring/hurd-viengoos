@@ -24,6 +24,7 @@
 
 #include <sys/io.h>
 
+#include "arch.h"
 #include "shutdown.h"
 
 
@@ -33,7 +34,7 @@
    triple fault the CPU by using an empty IDT and then causing a
    fault.  Any of these can fail on odd hardware.  */
 void
-reset (void)
+arch_reset (void)
 {
   /* We only try to program the keyboard controller.  But if that
      fails, we should try to triple fault.  Alternatively, we could
@@ -49,4 +50,19 @@ reset (void)
   outb_p (0x00, 0x71);
 
   outb_p (0xFE, 0x64);
+}
+
+void
+halt (void)
+{
+  l4_sleep (L4_NEVER);
+}
+
+/* XXX move somewhere better? */
+void
+arch_sleep (uint64_t n)
+{
+  l4_time_t timespec = l4_time_period (n);
+
+  l4_sleep (timespec);
 }

@@ -28,6 +28,7 @@
 extern void abort (void);
 #endif
 
+#include "arch.h"
 #include "shutdown.h"
 
 
@@ -38,26 +39,23 @@ int shutdown_reset;
 #define SLEEP_TIME 10
 
 
-#ifdef _L4_TEST_ENVIRONMENT
 void
 reset (void)
 {
+#ifdef _L4_TEST_ENVIRONMENT
   abort ();
-}
+#else
+  arch_reset ();
 #endif
+}
 
 void
 halt (void)
 {
-#if 0
 #ifdef _L4_TEST_ENVIRONMENT
   abort ();
 #else
-  l4_sleep (L4_NEVER);
-#endif
-#else
-  printf("halt unimplemented!");
-  while (1);
+  arch_halt ();
 #endif
 }
 
@@ -65,13 +63,10 @@ halt (void)
 void
 shutdown_machine (void)
 {
-#if 0
   if (shutdown_reset)
     {
-      l4_time_t timespec = l4_time_period (SLEEP_TIME * 1000UL * 1000UL);
-
-      l4_sleep (timespec);
-      reset ();
+      arch_sleep (SLEEP_TIME * 1000UL * 1000UL);
+      arch_reset ();
     }
   else
     halt ();
@@ -86,7 +81,4 @@ shutdown_machine (void)
   printf ("Unable to halt this machine.\n");
   while (1)
     ;
-#else
-  halt ();
-#endif
 }
