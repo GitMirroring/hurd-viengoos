@@ -167,7 +167,7 @@ server_loop (void)
 #endif
 
       l4_msg_store (msg_tag, msg);
-      l4_word_t label;
+      uintptr_t label;
       label = l4_label (msg_tag);
 
       /* By default we reply to the sender.  */
@@ -234,15 +234,15 @@ server_loop (void)
 	   Thus, it is difficult to incorporate it into the case
 	   switch below.  */
 	{
-	  l4_word_t access;
-	  l4_word_t ip;
-	  l4_word_t fault = l4_pagefault (msg_tag, &access, &ip);
+	  uintptr_t access;
+	  uintptr_t ip;
+	  uintptr_t fault = l4_pagefault (msg_tag, &access, &ip);
 	  bool write_fault = !! (access & L4_FPAGE_WRITABLE);
 
 	  DEBUG (4, "%s fault at %x (ip = %x)",
 		 write_fault ? "Write" : "Read", fault, ip);
 
-	  l4_word_t page_addr = fault & ~(PAGESIZE - 1);
+	  uintptr_t page_addr = fault & ~(PAGESIZE - 1);
 
 	  struct cap cap;
 	  bool writable;
@@ -309,10 +309,10 @@ server_loop (void)
 		     ip, fault, write_fault ? 'w' : 'r',
 		     discarded ? " discarded" : "");
 
-	      l4_word_t c = _L4_XCHG_REGS_DELIVER;
+	      uintptr_t c = _L4_XCHG_REGS_DELIVER;
 	      l4_thread_id_t targ = thread->tid;
-	      l4_word_t sp = 0;
-	      l4_word_t dummy = 0;
+	      uintptr_t sp = 0;
+	      uintptr_t dummy = 0;
 	      _L4_exchange_registers (&targ, &c,
 				      &sp, &dummy, &dummy, &dummy, &dummy);
 
@@ -352,7 +352,7 @@ server_loop (void)
 
 #if 0
 	  int count = 0;
-	  while (sizeof (l4_map_item_t) / sizeof (l4_word_t)
+	  while (sizeof (l4_map_item_t) / sizeof (uintptr_t)
 		 < (L4_NUM_MRS - 1
 		    - l4_untyped_words (l4_msg_msg_tag (msg))
 		    - l4_typed_words (l4_msg_msg_tag (msg))))
@@ -670,7 +670,7 @@ server_loop (void)
 	    rm_fault_reply_marshal (&msg, 0);
 	    int limit = (L4_NUM_MRS - 1
 			 - l4_untyped_words (l4_msg_msg_tag (msg)))
-	      * sizeof (l4_word_t) / sizeof (l4_map_item_t);
+	      * sizeof (uintptr_t) / sizeof (l4_map_item_t);
 	    if (max > limit)
 	      max = limit;
 
@@ -845,7 +845,7 @@ server_loop (void)
 	case RM_folio_policy:
 	  {
 	    addr_t folio_addr;
-	    l4_word_t flags;
+	    uintptr_t flags;
 	    struct folio_policy in, out;
 
 	    err = rm_folio_policy_send_unmarshal (&msg, &principal_addr,
@@ -1135,7 +1135,7 @@ server_loop (void)
 			  fpage = l4_fpage_add_rights (fpage,
 						       L4_FPAGE_WRITABLE);
 
-			l4_word_t page_addr = addr_prefix (target_addr);
+			uintptr_t page_addr = addr_prefix (target_addr);
 
 			l4_map_item_t map_item = l4_map_item (fpage, page_addr);
 
@@ -1314,7 +1314,7 @@ server_loop (void)
 						 L4_FPAGE_READABLE
 						 | L4_FPAGE_WRITABLE);
 
-		    l4_word_t page_addr = addr_prefix (object_addr);
+		    uintptr_t page_addr = addr_prefix (object_addr);
 
 		    l4_map_item_t map_item = l4_map_item (fpage, page_addr);
 
@@ -1463,7 +1463,7 @@ server_loop (void)
 	  {
 	    struct hurd_thread_exregs_in in;
 	    addr_t target;
-	    l4_word_t control;
+	    uintptr_t control;
 	    err = rm_thread_exregs_send_unmarshal (&msg,
 						   &principal_addr, &target,
 						   &control, &in);

@@ -42,10 +42,11 @@ int ss_lock_trace_count;
 
 //#include <process-spawn.h>
 
-//#include "viengoos.h"
+#include "arch.h"
+#include "viengoos.h"
 //#include "sigma0.h"
-//#include "memory.h"
-//#include "boot-modules.h"
+#include "memory.h"
+#include "boot-modules.h"
 //#include "cap.h"
 //#include "object.h"
 //#include "activity.h"
@@ -53,8 +54,8 @@ int ss_lock_trace_count;
 //#include "server.h"
 #include "shutdown.h"
 #include "output.h"
-//#include "zalloc.h"
-//#include "ager.h"
+#include "zalloc.h"
+#include "ager.h"
 
 
 #define BUG_ADDRESS	"<bug-hurd@gnu.org>"
@@ -70,10 +71,6 @@ extern char _end;
 
 static struct output_driver output_device;
 
-#if 0
-l4_thread_id_t viengoos_tid;
-l4_thread_id_t ager_tid;
-#endif
 
 static void
 parse_args (int argc, char *argv[])
@@ -173,7 +170,6 @@ parse_args (int argc, char *argv[])
 static void
 memory_configure (void)
 {
-#if 0
   /* Reserve their memory.  */
   int i;
   for (i = 0; i < boot_module_count; i ++)
@@ -184,8 +180,8 @@ memory_configure (void)
 	panic ("Failed to reserve memory for boot module %d (%s).",
 	       i, boot_modules[i].command_line);
       if (boot_modules[i].command_line
-	  && ! memory_reserve ((l4_word_t) boot_modules[i].command_line,
-			       (l4_word_t) boot_modules[i].command_line
+	  && ! memory_reserve ((uintptr_t) boot_modules[i].command_line,
+			       (uintptr_t) boot_modules[i].command_line
 			       + strlen (boot_modules[i].command_line),
 			       i == 0 ? memory_reservation_system_executable
 			       : memory_reservation_modules))
@@ -199,8 +195,7 @@ memory_configure (void)
     memory_reserve_dump ();
   memory_grab ();
 
-  printf ("memory: %x-%x\n", first_frame, last_frame);
-#endif
+  printf ("memory: %lx-%lx\n", first_frame, last_frame);
 }
 
 struct thread *
@@ -235,8 +230,8 @@ ager_start (void)
   /* Push the return address onto the stack.  */
   /* XXX: We assume the stack grows down and we assume that the stack
      has the normal x86 layout.  */
-  sp -= sizeof (l4_word_t);
-  * (l4_word_t *) sp = 0;
+  sp -= sizeof (uintptr_t);
+  * (uintptr_t *) sp = 0;
 
   l4_thread_id_t tid = l4_global_id (l4_thread_no (l4_myself ()) + 1,
 				     l4_version (l4_myself ()));
@@ -256,11 +251,11 @@ ager_start (void)
   ager_tid = tid;
 
   l4_thread_id_t targ = tid;
-  l4_word_t control = _L4_XCHG_REGS_CANCEL_IPC
+  uintptr_t control = _L4_XCHG_REGS_CANCEL_IPC
     | _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP;
-  l4_word_t dummy = 0;
-  l4_word_t sp_arg = (l4_word_t) sp;
-  l4_word_t ip = (l4_word_t) ager_loop;
+  uintptr_t dummy = 0;
+  uintptr_t sp_arg = (uintptr_t) sp;
+  uintptr_t ip = (uintptr_t) ager_loop;
   _L4_exchange_registers (&targ, &control, &sp_arg, &ip,
 			  &dummy, &dummy, &dummy);
   if (targ == l4_nilthread)
@@ -276,10 +271,8 @@ static void
 bootstrap (void)
 {
 #if 0
-  viengoos_tid = l4_myself ();
-
   /* Reserve the rm binary.  */
-  if (! memory_reserve ((l4_word_t) &_start, (l4_word_t) &_end,
+  if (! memory_reserve ((uintptr_t) &_start, (uintptr_t) &_end,
 			memory_reservation_self))
     panic ("Failed to reserve memory for self.");
 
@@ -296,9 +289,9 @@ bootstrap (void)
      reserved, we either have to implement a pager for additional
      threads (e.g., the ager) or we just fault the binary in now.  The
      latter is the easiest solution.  */
-  l4_word_t p;
-  for (p = (l4_word_t) &_start; p < (l4_word_t) &_end; p += PAGESIZE)
-    * (volatile l4_word_t *) p = *(l4_word_t *)p;
+  uintptr_t p;
+  for (p = (uintptr_t) &_start; p < (uintptr_t) &_end; p += PAGESIZE)
+    * (volatile uintptr_t *) p = *(uintptr_t *)p;
 
   ager_start ();
 
@@ -319,16 +312,15 @@ main (int argc, char *argv[])
 {
   parse_args (argc, argv);
 
-  s_printf ("If the following fails, you failed to patch L4 or libl4.  "
-	    "Reread the README.\n");
-  while(1);
+  debug (1, "%s " PACKAGE_VERSION, program_name); /* print hello message */
 
-  // TODO
-#if 0
-  debug (1, "%s " PACKAGE_VERSION " (%x)", program_name, l4_my_global_id ());
+  arch_bootstrap ();
+
   /* Bootstrap the system.  */
   bootstrap ();
 
+  // TODO
+#if 0
   /* And, start serving requests.  */
   server_loop ();
 #endif

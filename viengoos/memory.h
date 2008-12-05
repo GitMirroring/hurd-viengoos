@@ -22,7 +22,7 @@
 #define RM_MEMORY_H
 
 #include <stdint.h>
-#include <l4.h>
+#include <stdbool.h>
 
 /* Forward.  */
 struct activity;
@@ -43,16 +43,16 @@ enum memory_reservation
 extern uint32_t memory_total;
 
 /* Address of the first byte of the first frame.  */
-extern l4_word_t first_frame;
+extern uintptr_t first_frame;
 /* Address of the first byte of the last frame.  */
-extern l4_word_t last_frame;
+extern uintptr_t last_frame;
 
 /* Reserve the memory starting at byte START and ending at byte END
    with the reservation RESERVATION.  The memory is added to the free
    pool if and when the reservation expires.  Returns true on success.
    Otherwise false, if the reservation could not be completed because
    of an existing reservation.  */
-extern bool memory_reserve (l4_word_t start, l4_word_t end,
+extern bool memory_reserve (uintptr_t start, uintptr_t end,
 			    enum memory_reservation reservation);
 
 /* Print the reserved regions.  */
@@ -62,9 +62,9 @@ extern void memory_reserve_dump (void);
    or before byte END, return true and the first byte of the first
    contiguous region in *START_RESERVATION and the last byte in
    *END_RESERVATION.  Otherwise, false.  */
-extern bool memory_is_reserved (l4_word_t start, l4_word_t end,
-				l4_word_t *start_reservation,
-				l4_word_t *end_reservation);
+extern bool memory_is_reserved (uintptr_t start, uintptr_t end,
+				uintptr_t *start_reservation,
+				uintptr_t *end_reservation);
 
 /* Cause the reservation RESERVATION to expire.  Add all memory with
    this reservation to the free pool.  */
@@ -78,6 +78,6 @@ extern void memory_grab (void);
 extern uintptr_t memory_frame_allocate (struct activity *activity);
 
 /* Return the frame starting at address ADDR to the free pool.  */
-extern void memory_frame_free (l4_word_t addr);
+extern void memory_frame_free (uintptr_t addr);
 
 #endif

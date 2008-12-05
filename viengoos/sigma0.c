@@ -45,7 +45,7 @@
 /* Set the verbosity level in sigma0.  The only levels used currently
    are 1 to 3.  Returns 0 on success, otherwise an IPC error code.  */
 void
-sigma0_set_verbosity (l4_word_t level)
+sigma0_set_verbosity (uintptr_t level)
 {
   l4_msg_t msg;
   l4_msg_tag_t tag;

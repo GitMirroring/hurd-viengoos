@@ -144,3 +144,14 @@ find_components (void)
 	}
     }
 }
+
+l4_thread_id_t viengoos_tid;
+l4_thread_id_t ager_tid;
+void
+arch_bootstrap (void)
+{
+  s_printf ("If the following fails, you failed to patch L4 or libl4.  "
+	    "Reread the README.\n");
+  printf ("global id: %x\n", l4_my_global_id ());
+  viengoos_tid = l4_myself ();
+}

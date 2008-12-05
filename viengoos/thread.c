@@ -177,7 +177,7 @@ thread_commission (struct thread *thread)
 	 l4_thread_no (thread->tid), l4_version (thread->tid));
 
   /* Create the AS.  */
-  l4_word_t ret;
+  uintptr_t ret;
   ret = l4_thread_control (thread->tid, thread->tid,
 			   l4_myself (), l4_nilthread, (void *) -1);
   if (! ret)
@@ -185,7 +185,7 @@ thread_commission (struct thread *thread)
 	   l4_thread_no (thread->tid), l4_version (thread->tid),
 	   l4_strerror (l4_error_code ()));
 
-  l4_word_t control;
+  uintptr_t control;
   ret = l4_space_control (thread->tid, l4_nilthread,
 			  l4_fpage_log2 (KIP_BASE,
 					 l4_kip_area_size_log2 ()),
@@ -226,7 +226,7 @@ thread_decommission (struct thread *thread)
      plan.)  */
 
   l4_thread_id_t tid = thread->tid;
-  l4_word_t ret;
+  uintptr_t ret;
   ret = l4_thread_control (tid, l4_nilthread,
 			   l4_nilthread, l4_nilthread, (void *) -1);
   if (! ret)
@@ -237,7 +237,7 @@ thread_decommission (struct thread *thread)
 }
 
 static void
-control_to_string (l4_word_t control, char string[33])
+control_to_string (uintptr_t control, char string[33])
 {
   int i = 0;
   string[i ++] = (control & _L4_XCHG_REGS_DELIVER) ? 'd' : '-';
@@ -255,13 +255,13 @@ control_to_string (l4_word_t control, char string[33])
 
 error_t
 thread_exregs (struct activity *principal,
-	       struct thread *thread, l4_word_t control,
+	       struct thread *thread, uintptr_t control,
 	       struct cap *aspace,
-	       l4_word_t flags, struct cap_properties properties,
+	       uintptr_t flags, struct cap_properties properties,
 	       struct cap *activity,
 	       struct cap *exception_page,
-	       l4_word_t *sp, l4_word_t *ip,
-	       l4_word_t *eflags, l4_word_t *user_handle,
+	       uintptr_t *sp, uintptr_t *ip,
+	       uintptr_t *eflags, uintptr_t *user_handle,
 	       struct cap *aspace_out, struct cap *activity_out,
 	       struct cap *exception_page_out)
 {
@@ -321,7 +321,7 @@ thread_exregs (struct activity *principal,
 		 tid, string, control);
 	}
 
-      l4_word_t dummy = 0;
+      uintptr_t dummy = 0;
       l4_thread_id_t targ = tid;
       _L4_exchange_registers (&targ,
 			      &control, sp, ip, eflags,
@@ -346,7 +346,7 @@ thread_exregs (struct activity *principal,
     }
   else
     {
-      l4_word_t t = thread->sp;
+      uintptr_t t = thread->sp;
       if ((control & HURD_EXREGS_SET_SP))
 	thread->sp = *sp;
       if ((control & HURD_EXREGS_GET_REGS))
@@ -393,7 +393,7 @@ thread_exregs (struct activity *principal,
 
 	  l4_thread_id_t tid = thread->tid;
 
-	  l4_word_t c = _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP
+	  uintptr_t c = _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP
 	    | _L4_XCHG_REGS_SET_FLAGS | _L4_XCHG_REGS_SET_USER_HANDLE
 	    | _L4_XCHG_REGS_SET_HALT;
 
@@ -406,11 +406,11 @@ thread_exregs (struct activity *principal,
 	    c |= _L4_XCHG_REGS_CANCEL_RECV;
 
 	  l4_thread_id_t targ = tid;
-	  l4_word_t sp = thread->sp;
-	  l4_word_t ip = thread->ip;
-	  l4_word_t eflags = thread->eflags;
-	  l4_word_t user_handle = thread->user_handle;
-	  l4_word_t dummy = 0;
+	  uintptr_t sp = thread->sp;
+	  uintptr_t ip = thread->ip;
+	  uintptr_t eflags = thread->eflags;
+	  uintptr_t user_handle = thread->user_handle;
+	  uintptr_t dummy = 0;
 
 	  do_debug (4)
 	    {
@@ -449,12 +449,12 @@ thread_raise_exception (struct activity *activity,
 			struct thread *thread,
 			l4_msg_t *msg)
 {
-  l4_word_t ip = 0;
-  l4_word_t sp = 0;
+  uintptr_t ip = 0;
+  uintptr_t sp = 0;
   {
-    l4_word_t c = _L4_XCHG_REGS_DELIVER;
+    uintptr_t c = _L4_XCHG_REGS_DELIVER;
     l4_thread_id_t targ = thread->tid;
-    l4_word_t dummy = 0;
+    uintptr_t dummy = 0;
     _L4_exchange_registers (&targ, &c,
 			    &sp, &ip, &dummy, &dummy, &dummy);
   }
@@ -498,9 +498,9 @@ thread_raise_exception (struct activity *activity,
 
   /* Copy the message.  */
   memcpy (&exception_page->exception, msg,
-	  (1 + l4_untyped_words (l4_msg_msg_tag (*msg))) * sizeof (l4_word_t));
+	  (1 + l4_untyped_words (l4_msg_msg_tag (*msg))) * sizeof (uintptr_t));
 
-  l4_word_t c = HURD_EXREGS_STOP | _L4_XCHG_REGS_DELIVER
+  uintptr_t c = HURD_EXREGS_STOP | _L4_XCHG_REGS_DELIVER
     | _L4_XCHG_REGS_CANCEL_SEND | _L4_XCHG_REGS_CANCEL_RECV;
   do_debug (4)
     {
@@ -512,7 +512,7 @@ thread_raise_exception (struct activity *activity,
   l4_thread_id_t targ = thread->tid;
   sp = 0;
   ip = 0;
-  l4_word_t dummy = 0;
+  uintptr_t dummy = 0;
   _L4_exchange_registers (&targ, &c,
 			  &sp, &ip, &dummy, &dummy, &dummy);
   if (targ == l4_nilthread)

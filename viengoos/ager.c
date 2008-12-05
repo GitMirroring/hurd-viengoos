@@ -502,7 +502,7 @@ ager_loop (void)
 	    descs[count] = desc;
 	    objects[count] = object_desc_to_object (desc);
 
-	    fpages[count] = l4_fpage ((l4_word_t) objects[count], PAGESIZE);
+	    fpages[count] = l4_fpage ((uintptr_t) objects[count], PAGESIZE);
 
 	    if (period % FREQ == 0 && desc->shared)
 	      /* We periodically unmap shared frames and mark them as
@@ -590,7 +590,7 @@ ager_loop (void)
 	      assert (l4_address (fpage)
 		      == (uintptr_t) object_desc_to_object (desc));
 
-	      l4_word_t rights = l4_rights (fpage);
+	      uintptr_t rights = l4_rights (fpage);
 	      int dirty = !!(rights & L4_FPAGE_WRITABLE);
 	      int referenced = !!(rights & L4_FPAGE_READABLE);
 	      if (dirty)

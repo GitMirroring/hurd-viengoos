@@ -105,7 +105,7 @@ object_init (void)
 static struct object *
 memory_object_alloc (struct activity *activity,
 		     enum cap_type type,
-		     oid_t oid, l4_word_t version,
+		     oid_t oid, uintptr_t version,
 		     struct object_policy policy)
 {
   debug (5, "Allocating %llx(%d), %s", oid, version, cap_type_string (type));
@@ -130,7 +130,7 @@ memory_object_alloc (struct activity *activity,
 
   /* Clear the status bits.  */
 #ifndef _L4_TEST_ENVIRONMENT
-  l4_flush (l4_fpage ((l4_word_t) object, PAGESIZE));
+  l4_flush (l4_fpage ((uintptr_t) object, PAGESIZE));
 #endif
 
   odesc->type = type;
@@ -588,7 +588,7 @@ folio_object_alloc (struct activity *activity,
 	  memory_object_destroy (activity, object);
 
 	  /* Return the frame to the free pool.  */
-	  memory_frame_free ((l4_word_t) object);
+	  memory_frame_free ((uintptr_t) object);
 
 	  object = NULL;
 	}

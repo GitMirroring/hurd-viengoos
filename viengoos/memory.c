@@ -39,13 +39,13 @@
 /* This can account 4G pages * 4k = 16TB of memory.  */
 uint32_t memory_total;
 
-l4_word_t first_frame;
-l4_word_t last_frame;
+uintptr_t first_frame;
+uintptr_t last_frame;
 
 struct region
 {
-  l4_word_t start;
-  l4_word_t end;
+  uintptr_t start;
+  uintptr_t end;
 };
 
 struct reservation
@@ -81,7 +81,7 @@ BTREE_CLASS (reservation, struct reservation, struct region, region, node,
 static hurd_btree_reservation_t reservations;
 
 bool
-memory_reserve (l4_word_t start, l4_word_t end,
+memory_reserve (uintptr_t start, uintptr_t end,
 		enum memory_reservation type)
 {
   assert (start < end);
@@ -196,9 +196,9 @@ memory_reserve_dump (void)
 }
 
 bool
-memory_is_reserved (l4_word_t start, l4_word_t end,
-		    l4_word_t *start_reservation,
-		    l4_word_t *end_reservation)
+memory_is_reserved (uintptr_t start, uintptr_t end,
+		    uintptr_t *start_reservation,
+		    uintptr_t *end_reservation)
 {
   assert (start < end);
 
@@ -232,7 +232,7 @@ memory_is_reserved (l4_word_t start, l4_word_t end,
    to the free pool.  START must name the first byte in a page and END
    the last.  */
 static void
-memory_add (l4_word_t start, l4_word_t end)
+memory_add (uintptr_t start, uintptr_t end)
 {
   assert ((start & (PAGESIZE - 1)) == 0);
   assert ((end & (PAGESIZE - 1)) == (PAGESIZE - 1));
@@ -246,8 +246,8 @@ memory_add (l4_word_t start, l4_word_t end)
       debug (5, "Ignoring page at address 0");
     }
 
-  l4_word_t start_reservation;
-  l4_word_t end_reservation;
+  uintptr_t start_reservation;
+  uintptr_t end_reservation;
 
   while (start < end)
     {
@@ -305,7 +305,7 @@ memory_grab (void)
 {
   bool first = true;
 
-  void add (l4_word_t addr, l4_word_t length)
+  void add (uintptr_t addr, uintptr_t length)
     {
       if (first || addr < first_frame)
 	first_frame = addr;
@@ -324,10 +324,10 @@ memory_grab (void)
   if (m == MAP_FAILED)
     panic ("No memory: %m");
   assert_perror (errno);
-  add ((l4_word_t) m, SIZE);
+  add ((uintptr_t) m, SIZE);
 
 #else
-  l4_word_t s;
+  uintptr_t s;
   l4_fpage_t fpage;
 
 #if 0
@@ -430,7 +430,7 @@ memory_frame_allocate (struct activity *activity)
 }
 
 void
-memory_frame_free (l4_word_t addr)
+memory_frame_free (uintptr_t addr)
 {
   /* It better be page aligned.  */
   assert ((addr & (PAGESIZE - 1)) == 0);

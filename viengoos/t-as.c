@@ -237,7 +237,7 @@ try (struct alloc *allocs, int count, bool dump)
 void
 test (void)
 {
-  if (! memory_reserve ((l4_word_t) &_start, (l4_word_t) &_end,
+  if (! memory_reserve ((uintptr_t) &_start, (uintptr_t) &_end,
 			memory_reservation_self))
     panic ("Failed to reserve memory for self.");
 
@@ -262,7 +262,7 @@ test (void)
        we should get the capability slot--if the guard is right.  */
     struct cap aspace = { type: cap_void };
 
-    l4_word_t addr = 0xFA000;
+    uintptr_t addr = 0xFA000;
     bool ret = as_slot_lookup_rel_use (root_activity,
 				       &aspace, ADDR (addr, ADDR_BITS),
 				       ({ }));

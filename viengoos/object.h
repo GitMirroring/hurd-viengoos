@@ -380,7 +380,7 @@ object_desc_unmap (struct object_desc *desc)
 #ifndef _L4_TEST_ENVIRONMENT
       struct object *object = object_desc_to_object (desc);
 
-      l4_fpage_t fpage = l4_fpage ((l4_word_t) object, PAGESIZE);
+      l4_fpage_t fpage = l4_fpage ((uintptr_t) object, PAGESIZE);
       fpage = l4_fpage_add_rights (fpage, L4_FPAGE_FULLY_ACCESSIBLE);
 
       l4_fpage_t result = l4_unmap_fpage (fpage);
@@ -407,7 +407,7 @@ object_desc_flush (struct object_desc *desc, bool clear_kernel)
     {
 #ifndef _L4_TEST_ENVIRONMENT
       struct object *object = object_desc_to_object (desc);
-      l4_fpage_t fpage = l4_fpage ((l4_word_t) object, PAGESIZE);
+      l4_fpage_t fpage = l4_fpage ((uintptr_t) object, PAGESIZE);
 
       l4_fpage_t result = l4_flush (fpage);
 

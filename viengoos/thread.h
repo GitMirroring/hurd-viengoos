@@ -72,10 +72,10 @@ struct thread
   l4_thread_id_t tid;
 
   /* XXX: Register state, blah, blah, blah.  */
-  l4_word_t sp;
-  l4_word_t ip;
-  l4_word_t eflags;
-  l4_word_t user_handle;
+  uintptr_t sp;
+  uintptr_t ip;
+  uintptr_t eflags;
+  uintptr_t user_handle;
 
   /* Whether the thread data structure has been initialized.  */
   uint32_t init : 1;
@@ -152,13 +152,13 @@ extern void thread_decommission (struct thread *thread);
    USER_HANDLER are as per l4_exchange_regs, however, the caller may
    not set the pager.  */
 extern error_t thread_exregs (struct activity *principal,
-			      struct thread *thread, l4_word_t control,
+			      struct thread *thread, uintptr_t control,
 			      struct cap *aspace,
-			      l4_word_t flags, struct cap_properties properties,
+			      uintptr_t flags, struct cap_properties properties,
 			      struct cap *activity,
 			      struct cap *exception_page,
-			      l4_word_t *sp, l4_word_t *ip,
-			      l4_word_t *eflags, l4_word_t *user_handle,
+			      uintptr_t *sp, uintptr_t *ip,
+			      uintptr_t *eflags, uintptr_t *user_handle,
 			      struct cap *aspace_out,
 			      struct cap *activity_out,
 			      struct cap *exception_page_out);

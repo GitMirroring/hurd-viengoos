@@ -22,9 +22,10 @@
 #endif
 
 #include <alloca.h>
+#include <assert.h>
 #include <string.h>
 
-#include "assert.h"
+#include "arch.h"
 #include "output.h"
 #include "x86-64.h"
 
@@ -143,8 +144,13 @@ cmain (uint32_t magic, uint32_t addr)
   /* never reached */
 }
 
+void
+arch_bootstrap (void)
+{
+  panic ("Unimplemented: arch_bootstrap");
+}
+
 /* XXX move somewhere better */
-#include "arch.h"
 void
 arch_sleep (uint64_t n)
 {

@@ -21,8 +21,6 @@
 #ifndef PRIV_H
 #define PRIV_H
 
-#include <l4/types.h>
-
 /* The program name, set statically.  */
 extern char *program_name;
 
@@ -36,10 +34,5 @@ extern int main (int, char *[]);
 /* Find the kernel, the initial servers and the other information
    required for booting.  */
 extern void find_components (void);
-
-/* Viengoos's tid.  */
-l4_thread_id_t viengoos_tid;
-/* Ager's tid.  */
-l4_thread_id_t ager_tid;
 
 #endif

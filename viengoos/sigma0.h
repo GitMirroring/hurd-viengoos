@@ -25,7 +25,7 @@
 
 /* Set the verbosity level in sigma0.  The only levels used currently
    are 1 to 3.  Returns 0 on success, otherwise an IPC error code.  */
-void sigma0_set_verbosity (l4_word_t level);
+void sigma0_set_verbosity (uintptr_t level);
 
 
 /* Request a memory dump from sigma0.  If WAIT is true, wait until the

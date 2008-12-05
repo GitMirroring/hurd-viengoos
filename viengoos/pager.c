@@ -34,7 +34,7 @@ is_clean (struct object_desc *desc)
 {
 #ifndef NDEBUG
   struct object *object = object_desc_to_object (desc);
-  l4_fpage_t result = l4_unmap_fpage (l4_fpage ((l4_word_t) object,
+  l4_fpage_t result = l4_unmap_fpage (l4_fpage ((uintptr_t) object,
 						PAGESIZE));
   assertx (! l4_was_written (result) && ! l4_was_referenced (result),
 	   "The %s " OID_FMT "(at %p) has status bits set (%s %s)",
