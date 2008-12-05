@@ -144,12 +144,26 @@ cmain (uint32_t magic, uint32_t addr)
   /* never reached */
 }
 
+
 void
 arch_bootstrap (void)
 {
   panic ("Unimplemented: arch_bootstrap");
+
+#if 0
+  /* Reserve the rm binary.  */
+  if (! memory_reserve ((uintptr_t) &_start, (uintptr_t) &_end,
+			memory_reservation_self))
+    panic ("Failed to reserve memory for self.");
+
+  /* Find the modules.  */
+  find_components ();
+
+  memory_configure ();
+#endif
 }
 
+
 /* XXX move somewhere better */
 void
 arch_sleep (uint64_t n)

@@ -154,4 +154,98 @@ arch_bootstrap (void)
 	    "Reread the README.\n");
   printf ("global id: %x\n", l4_my_global_id ());
   viengoos_tid = l4_myself ();
+
+  /* Reserve the rm binary.  */
+  if (! memory_reserve ((uintptr_t) &_start, (uintptr_t) &_end,
+			memory_reservation_self))
+    panic ("Failed to reserve memory for self.");
+
+  /* Find the modules.  */
+  find_components ();
+
+  memory_configure ();
+}
+
+static void
+memory_configure (void)
+{
+  /* Reserve their memory.  */
+  int i;
+  for (i = 0; i < boot_module_count; i ++)
+    {
+      if (! memory_reserve (boot_modules[i].start, boot_modules[i].end,
+			    i == 0 ? memory_reservation_system_executable
+			    : memory_reservation_modules))
+	panic ("Failed to reserve memory for boot module %d (%s).",
+	       i, boot_modules[i].command_line);
+      if (boot_modules[i].command_line
+	  && ! memory_reserve ((uintptr_t) boot_modules[i].command_line,
+			       (uintptr_t) boot_modules[i].command_line
+			       + strlen (boot_modules[i].command_line),
+			       i == 0 ? memory_reservation_system_executable
+			       : memory_reservation_modules))
+	panic ("Failed to reserve memory for boot module %d's "
+	       "command line (%s).",
+	       i, boot_modules[i].command_line);
+    }
+
+  /* Grab all available physical memory.  */
+  do_debug (3)
+    memory_reserve_dump ();
+  memory_grab ();
+
+  printf ("memory: %lx-%lx\n", first_frame, last_frame);
+}
+
+static void
+memory_grab (void)
+{
+  bool first = true;
+
+  void add (uintptr_t addr, uintptr_t length)
+    {
+      if (first || addr < first_frame)
+	first_frame = addr;
+      if (first || addr + length - PAGESIZE > last_frame)
+	last_frame = addr + length - PAGESIZE;
+      if (first)
+	first = false;
+
+      memory_add (addr, addr + length - 1);
+    }
+
+#ifdef _L4_TEST_ENVIRONMENT
+#define SIZE 8 * 1024 * 1024
+  void *m = mmap (NULL, SIZE, PROT_READ | PROT_WRITE,
+		  MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
+  if (m == MAP_FAILED)
+    panic ("No memory: %m");
+  assert_perror (errno);
+  add ((uintptr_t) m, SIZE);
+
+#else
+  uintptr_t s;
+  l4_fpage_t fpage;
+
+#if 0
+  /* We need the dirty bits at a page granularity due to our own
+     references.  This unfortunately means no large pages.  */
+
+  /* Try with the largest fpage possible.  */
+  for (s = L4_WORDSIZE - 1; s >= l4_min_page_size_log2 (); s --)
+    ...;
+#endif
+
+  s = l4_min_page_size_log2 ();
+  /* Keep getting pages of size 2^S.  */
+  while (! l4_is_nil_fpage (fpage = sigma0_get_any (s)))
+    /* FPAGE is an fpage of size 2^S.  Add each non-reserved base
+       frame to the free list.  */
+    add (l4_address (fpage), l4_size (fpage));
+#endif
+
+#ifndef NDEBUG
+  do_debug (3)
+    zalloc_dump_zones (__func__);
+#endif
 }

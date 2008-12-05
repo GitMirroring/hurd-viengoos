@@ -167,37 +167,6 @@ parse_args (int argc, char *argv[])
     }
 }
 
-static void
-memory_configure (void)
-{
-  /* Reserve their memory.  */
-  int i;
-  for (i = 0; i < boot_module_count; i ++)
-    {
-      if (! memory_reserve (boot_modules[i].start, boot_modules[i].end,
-			    i == 0 ? memory_reservation_system_executable
-			    : memory_reservation_modules))
-	panic ("Failed to reserve memory for boot module %d (%s).",
-	       i, boot_modules[i].command_line);
-      if (boot_modules[i].command_line
-	  && ! memory_reserve ((uintptr_t) boot_modules[i].command_line,
-			       (uintptr_t) boot_modules[i].command_line
-			       + strlen (boot_modules[i].command_line),
-			       i == 0 ? memory_reservation_system_executable
-			       : memory_reservation_modules))
-	panic ("Failed to reserve memory for boot module %d's "
-	       "command line (%s).",
-	       i, boot_modules[i].command_line);
-    }
-
-  /* Grab all available physical memory.  */
-  do_debug (3)
-    memory_reserve_dump ();
-  memory_grab ();
-
-  printf ("memory: %lx-%lx\n", first_frame, last_frame);
-}
-
 struct thread *
 system_task_load (void)
 {
@@ -271,16 +240,6 @@ static void
 bootstrap (void)
 {
 #if 0
-  /* Reserve the rm binary.  */
-  if (! memory_reserve ((uintptr_t) &_start, (uintptr_t) &_end,
-			memory_reservation_self))
-    panic ("Failed to reserve memory for self.");
-
-  /* Find the modules.  */
-  find_components ();
-
-  memory_configure ();
-
   object_init ();
 
   /* We need to ensure that the whole binary is faulted in.  sigma0 is

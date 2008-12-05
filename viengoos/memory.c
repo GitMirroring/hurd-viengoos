@@ -231,7 +231,7 @@ memory_is_reserved (uintptr_t start, uintptr_t end,
 /* Add the memory starting at byte START and continuing until byte END
    to the free pool.  START must name the first byte in a page and END
    the last.  */
-static void
+void
 memory_add (uintptr_t start, uintptr_t end)
 {
   assert ((start & (PAGESIZE - 1)) == 0);
@@ -298,59 +298,6 @@ memory_reservation_clear (enum memory_reservation type)
 
       r = next;
     }
-}
-
-void
-memory_grab (void)
-{
-  bool first = true;
-
-  void add (uintptr_t addr, uintptr_t length)
-    {
-      if (first || addr < first_frame)
-	first_frame = addr;
-      if (first || addr + length - PAGESIZE > last_frame)
-	last_frame = addr + length - PAGESIZE;
-      if (first)
-	first = false;
-
-      memory_add (addr, addr + length - 1);
-    }
-
-#ifdef _L4_TEST_ENVIRONMENT
-#define SIZE 8 * 1024 * 1024
-  void *m = mmap (NULL, SIZE, PROT_READ | PROT_WRITE,
-		  MAP_ANONYMOUS | MAP_PRIVATE, -1, 0);
-  if (m == MAP_FAILED)
-    panic ("No memory: %m");
-  assert_perror (errno);
-  add ((uintptr_t) m, SIZE);
-
-#else
-  uintptr_t s;
-  l4_fpage_t fpage;
-
-#if 0
-  /* We need the dirty bits at a page granularity due to our own
-     references.  This unfortunately means no large pages.  */
-
-  /* Try with the largest fpage possible.  */
-  for (s = L4_WORDSIZE - 1; s >= l4_min_page_size_log2 (); s --)
-    ...;
-#endif
-
-  s = l4_min_page_size_log2 ();
-  /* Keep getting pages of size 2^S.  */
-  while (! l4_is_nil_fpage (fpage = sigma0_get_any (s)))
-    /* FPAGE is an fpage of size 2^S.  Add each non-reserved base
-       frame to the free list.  */
-    add (l4_address (fpage), l4_size (fpage));
-#endif
-
-#ifndef NDEBUG
-  do_debug (3)
-    zalloc_dump_zones (__func__);
-#endif
 }
 
 uintptr_t

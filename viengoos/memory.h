@@ -70,14 +70,17 @@ extern bool memory_is_reserved (uintptr_t start, uintptr_t end,
    this reservation to the free pool.  */
 extern void memory_reservation_clear (enum memory_reservation reservation);
 
-/* Grab all the memory in the system.  */
-extern void memory_grab (void);
-
 /* Allocate a page of memory on behalf of activity ACTIVITY.  Returns
    NULL if there is no memory available.  */
 extern uintptr_t memory_frame_allocate (struct activity *activity);
 
 /* Return the frame starting at address ADDR to the free pool.  */
 extern void memory_frame_free (uintptr_t addr);
+
+/* Add the memory starting at byte START and continuing until byte END
+   to the free pool.  START must name the first byte in a page and END
+   the last.  */
+void
+memory_add (uintptr_t start, uintptr_t end);
 
 #endif
