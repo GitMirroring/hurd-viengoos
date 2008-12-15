@@ -76,8 +76,8 @@ gcc/gcc.build/configure.stamp: $(srcdir)/gcc/gcc/patch.stamp binutils/binutils.b
 	    --disable-threads \
 	    --without-headers \
 	    --with-newlib \
-	    --enable-languages=c,c++ \
-	    $$extra_args \
+	    --enable-languages=c \
+            $${extra_args} \
 	)
 	touch $@
 

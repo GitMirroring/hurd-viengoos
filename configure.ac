@@ -117,8 +117,6 @@ AC_CANONICAL_HOST
 arch_ia32=false
 arch_x86_64=false
 arch_powerpc=false
-l4_abi=false
-l4_abi_x2=false
 case $host_cpu in
   alpha)
     arch=alpha
@@ -131,10 +129,6 @@ case $host_cpu in
   i386 | i486 | i586 | i686)
     arch=ia32
     arch_ia32=true
-
-    l4_abi=x2
-    l4_abi_x2=true
-    AC_MSG_NOTICE([compiling for L4 ABI $l4_abi])
     ;;
   ia64)
     arch=ia64
@@ -159,10 +153,38 @@ AM_CONDITIONAL([ARCH_IA64], $arch_ia64)
 AM_CONDITIONAL([ARCH_POWERPC], $arch_powerpc)
 AM_CONDITIONAL([ARCH_POWERPC64], $arch_powerpc64)
 
+l4_abi_v2=false
+l4_abi_x2=false
+AC_ARG_ENABLE([l4-abi],
+	      AC_HELP_STRING([--enable-l4-abi=abi],
+		             [L4 ABI to use (supported are: v2, x2)]),
+	      [ac_cv_use_l4_abi=$enableval], [ac_cv_use_l4_abi=no])
+AC_DEFINE([USE_L4], [], [Whether to use L4.])
+case $ac_cv_use_l4_abi in
+  v2)
+    l4_abi=v2
+    l4_abi_v2=true
+    ;;
+  x2)
+    l4_abi=x2
+    l4_abi_x2=true
+    ;;
+  no)
+    dnl AC_MSG_ERROR([L4 ABI not specified; select an ABI using --enable-l4-abi])
+    l4_abi=false
+    ;;
+  *)
+    AC_MSG_ERROR([unsupported L4 ABI $ac_cv_use_l4_abi])
+    ;;
+esac
+AM_CONDITIONAL([L4_ABI_V2], $l4_abi_v2)
 AM_CONDITIONAL([L4_ABI_X2], $l4_abi_x2)
 if test $l4_abi != false
 then
+  AC_MSG_NOTICE([compiling for L4 ABI $l4_abi])
   AC_DEFINE([USE_L4], [], [Whether to use L4.])
+else
+  AC_MSG_NOTICE([not compiling for l4])
 fi
 
 # Configure components.
@@ -228,13 +250,15 @@ AC_ARG_ENABLE([runtime-checks],
 case $ac_cv_runtime_checks in
      3)
        CPP_CHECKS=""
+       C_CHECKS="-fstack-protector-all"
        ;;
      yes | 2)
        CPP_CHECKS="-DNCHECK"
+       C_CHECKS="-fstack-protector-all"
        ;;
      1)
        CPP_CHECKS="-DNCHECK -DNDEBUG"
-       C_CHECKS="-Wno-unused-variable"
+       C_CHECKS="-Wno-unused-variable -fstack-protector-all"
        ;;
      no | 0)
        CPP_CHECKS="-DNCHECK -DNDEBUG -DDEBUG_ELIDE=1"

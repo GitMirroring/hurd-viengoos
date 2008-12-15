@@ -23,7 +23,7 @@
 #define _HURD_ADDR_H 1
 
 #include <hurd/types.h>
-#include <l4/math.h>
+#include <hurd/math.h>
 #include <stdint.h>
 
 #include <assert.h>
@@ -80,7 +80,7 @@ typedef struct addr addr_t;
 static inline int
 addr_depth (addr_t addr)
 {
-  return ADDR_BITS - (l4_lsb64 (addr.raw) - 1);
+  return ADDR_BITS - (vg_lsb64 (addr.raw) - 1);
 }
 
 /* Return ADDR's prefix.  */
@@ -156,6 +156,10 @@ addr_extract (addr_t addr, int width)
 /* Convert a pointer to an address.  */
 #define PTR_TO_ADDR(ptr_) \
   (ADDR ((uintptr_t) (ptr_), ADDR_BITS))
+
+/* Return the address of the page that would contain pointer PTR_.  */
+#define PTR_TO_PAGE(ptr_) \
+  addr_chop (ADDR ((uintptr_t) (ptr_), ADDR_BITS), PAGESIZE_LOG2)
 
 static inline addr_t
 addr_add (addr_t addr, uint64_t count)

@@ -194,7 +194,20 @@ memory_configure (void)
     memory_reserve_dump ();
   memory_grab ();
 
-  printf ("memory: %lx-%lx\n", first_frame, last_frame);
+  printf ("memory: %x-%x\n", first_frame, last_frame);
+
+  /* We need to ensure that the whole binary is faulted in.  sigma0 is
+     only willing to page the first thread.  Since memory_configure
+     only grabs otherwise unreserved memory and the binary is
+     reserved, we either have to implement a pager for additional
+     threads (e.g., the ager) or we just fault the binary in now.  The
+     latter is the easiest solution.  */
+  l4_word_t p;
+  for (p = (l4_word_t) &_start; p < (l4_word_t) &_end; p += PAGESIZE)
+    * (volatile l4_word_t *) p = *(l4_word_t *)p;
+
+  /* After this point, we should never fault.  */
+  l4_set_pager (l4_nilthread);
 }
 
 static void

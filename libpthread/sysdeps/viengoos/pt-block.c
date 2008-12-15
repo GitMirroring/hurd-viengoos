@@ -26,5 +26,17 @@
 void
 __pthread_block (struct __pthread *thread)
 {
-  futex_wait (&thread->threadid, thread->threadid);
+  assert (thread->lock_message_buffer);
+
+  struct hurd_message_buffer *mb = thread->lock_message_buffer;
+#ifndef NDEBUG
+  /* Try to detect recursive locks, which we don't handle.  */
+  thread->lock_message_buffer = NULL;
+#endif
+
+  futex_wait_using (mb, &thread->threadid, thread->threadid);
+
+#ifndef NDEBUG
+  thread->lock_message_buffer = mb;
+#endif
 }

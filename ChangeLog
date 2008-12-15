@@ -1,3 +1,27 @@
+2008-12-12  Neal H. Walfield  <neal@gnu.org>
+
+	* README: Move build requirements prior to build instructions.
+	Suggested by: Ben Asselstine <benasselstine@gmail.com>.
+
+2008-12-11  Neal H. Walfield  <neal@gnu.org>
+
+	* configure.ac (C_CHECKS): Add `-fstack-protector-all' for all
+	runtime check levels except level 0.
+
+2008-12-04  Neal H. Walfield  <neal@gnu.org>
+
+	* configure.ac (USE_L4): AC_DEFINE it.
+	(USER_CPPFLAGS): Add -DUSE_L4.
+	(KERNEL_CPPFLAGS): Likewise.
+
+2008-12-04  Neal H. Walfield  <neal@gnu.org>
+
+	* Makefile.am: Don't build libstdc++.
+
+2008-11-18  Neal H. Walfield  <neal@gnu.org>
+
+	* README: Improve text.
+
 2008-11-20  Neal H. Walfield  <neal@gnu.org>
 
 	* configure.ac: Don't look for inkscape.
@@ -24,10 +48,6 @@
 2008-11-19  Neal H. Walfield  <neal@gnu.org>
 
 	* configure.ac: Rename amd64 to x86_64.  Update users.
-
-2008-11-18  Neal H. Walfield  <neal@gnu.org>
-
-	* README: Improve text.
 
 2008-11-11  Neal H. Walfield  <neal@gnu.org>
 

@@ -31,9 +31,14 @@ __BEGIN_DECLS
 
 #if defined __USE_EXTERN_INLINES || defined _FORCE_INLINES
 
-# ifndef __EBUSY
+# if !defined (__EBUSY) || !defined (__EINVAL)
 #  include <errno.h>
-#  define __EBUSY EBUSY
+#  ifndef __EBUSY
+#   define __EBUSY EBUSY
+#  endif
+#  ifndef __EINVAL
+#   define __EINVAL EINVAL
+#  endif
 # endif
 
 # ifndef __PT_SPIN_INLINE
