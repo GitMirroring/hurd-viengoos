@@ -60,7 +60,7 @@ viengoos_SOURCES =                              \
 
 #viengoos_LDADD = \
 #	../libhurd-btree/libhurd-btree.a \
-#	../libhurd-ihash/libhurd-ihash-nomalloc.a \
+#	../libhurd-ihash/libhurd-ihash-kernel.a \
 #	../libhurd-mm/libas-kernel.a \
 #	../libc-parts/libc-kernel.a \
 #	../libhurd-mm/libas-kernel.a \
@@ -69,6 +69,8 @@ viengoos_SOURCES =                              \
 viengoos_LDADD = \
         sysdeps/${arch}/libkernel-arch.a \
         sysdeps/generic/libkernel-generic.a \
+	../libhurd-btree/libhurd-btree-kernel.a \
+	../libhurd-ihash/libhurd-ihash-kernel.a \
         -lgcc
 viengoos_LDFLAGS = -N -nostdlib -T $(srcdir)/sysdeps/${arch}/kernel.lds
 

@@ -19,7 +19,7 @@
 # Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA
 # 02111-1307 USA.
 
-lib_LIBRARIES = libhurd-ihash.a libhurd-ihash-nomalloc.a
+lib_LIBRARIES = libhurd-ihash.a libhurd-ihash-kernel.a
 
 includehurddir = $(includedir)/hurd
 includehurd_HEADERS = ihash.h
@@ -36,15 +36,15 @@ libhurd_ihash_a_CFLAGS = $(USER_CFLAGS)
 endif
 libhurd_ihash_a_SOURCES = ihash.h ihash.c
 
-libhurd_ihash_nomalloc_a_CPPFLAGS = -DNO_MALLOC
+libhurd_ihash_kernel_a_CPPFLAGS = -DNO_MALLOC
 if ENABLE_TESTS
-libhurd_ihash_nomalloc_a_CPPFLAGS += $(CHECK_CPPFLAGS)
-libhurd_ihash_nomalloc_a_CFLAGS = $(CHECK_CFLAGS)
+libhurd_ihash_kernel_a_CPPFLAGS += $(CHECK_CPPFLAGS)
+libhurd_ihash_kernel_a_CFLAGS = $(CHECK_CFLAGS)
 else
-libhurd_ihash_nomalloc_a_CPPFLAGS += $(USER_CPPFLAGS)
-libhurd_ihash_nomalloc_a_CFLAGS = $(USER_CFLAGS)
+libhurd_ihash_kernel_a_CPPFLAGS += $(KERNEL_CPPFLAGS)
+libhurd_ihash_kernel_a_CFLAGS = $(KERNEL_CFLAGS)
 endif
-libhurd_ihash_nomalloc_a_SOURCES = ihash.h ihash.c
+libhurd_ihash_kernel_a_SOURCES = ihash.h ihash.c
 
 TESTS = t-ihash t-ihash64
 check_PROGRAMS = t-ihash t-ihash64
