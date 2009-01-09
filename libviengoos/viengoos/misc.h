@@ -26,7 +26,11 @@
 #include <viengoos/thread.h>
 #include <viengoos/activity.h>
 #include <viengoos/futex.h>
+#ifdef USE_L4
 #include <l4/message.h>
+#else
+#define L4_NUM_BRS 30 // XXX
+#endif
 
 enum rm_method_id
   {

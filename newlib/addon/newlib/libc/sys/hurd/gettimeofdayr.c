@@ -4,16 +4,23 @@
 #include <sys/times.h>
 #include <errno.h>
 
+#ifdef USE_L4
 #include <l4/schedule.h>
+#endif
 
 int
 gettimeofday (struct timeval *ptimeval, void *ptimezone)
 {
+#ifdef USE_L4
   /* This implementation is useful for measurements.  */
   l4_clock_t t = l4_system_clock ();
 
   ptimeval->tv_sec = t / 1000000;
   ptimeval->tv_usec = t % 1000000;
+#else
+#warning not ported
+  assert (0);
+#endif
 
   return 0;
 }

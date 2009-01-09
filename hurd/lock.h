@@ -21,8 +21,8 @@
 #ifndef _HURD_LOCK_H
 #define _HURD_LOCK_H
 
-#include <l4/thread.h>
-#include <l4/ipc.h>
+#include <viengoos/thread.h>
+#include <viengoos/ipc.h>
 #include <assert.h>
 
 #ifndef NDEBUG
@@ -34,7 +34,7 @@ struct ss_lock_trace
   unsigned int line : 28;
   unsigned int func : 4;
   void *lock;
-  l4_thread_id_t tid;
+  vg_thread_id_t tid;
 };
 #define SS_LOCK_TRACE_COUNT 1000
 extern struct ss_lock_trace ss_lock_trace[SS_LOCK_TRACE_COUNT];
@@ -147,20 +147,26 @@ ss_mutex_trace_add (int func, __const char *caller, int line, void *lock)
 
 /* Wait for a wakeup message from FROM.  */
 static inline void
-__ss_lock_wait (l4_thread_id_t from)
+__ss_lock_wait (vg_thread_id_t from)
 {
+#ifdef USE_L4
   /* We didn't get the lock.  */
   l4_accept (L4_UNTYPED_WORDS_ACCEPTOR);
   l4_msg_tag_t tag = l4_receive (from);
   assertx (! l4_ipc_failed (tag),
 	   "Waiting on %x failed: %d (offset: %x)",
 	   from, (l4_error_code () >> 1) & 0x7, l4_error_code () >> 4);
+#else
+#warning not ported
+  assert (0);
+#endif
 }
 
 /* Wake up target TARGET.  */
 static inline void
-__ss_lock_wakeup (l4_thread_id_t target)
+__ss_lock_wakeup (vg_thread_id_t target)
 {
+#ifdef USE_L4
   l4_msg_t msg;
   l4_msg_clear (msg);
   l4_msg_set_untyped_words (msg, 0);
@@ -169,6 +175,10 @@ __ss_lock_wakeup (l4_thread_id_t target)
   assertx (! l4_ipc_failed (tag),
 	   "Waking %x failed: %d (offset: %x)",
 	   target, (l4_error_code () >> 1) & 0x7, l4_error_code () >> 4);
+#else
+#warning not ported
+  assert (0);
+#endif
 }
 
 #endif /* _HURD_LOCK_H  */

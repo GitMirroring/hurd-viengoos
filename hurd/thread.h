@@ -49,6 +49,32 @@ struct activation_frame
       uintptr_t esp;
     };
   };
+#elif defined(__x86_64__)
+  union
+  {
+    uintptr_t regs[17];
+    struct
+    {
+      // XXX guess
+      uintptr_t rsp;
+      uintptr_t rip;
+      uintptr_t rax;
+      uintptr_t rbx;
+      uintptr_t rcx;
+      uintptr_t rdx;
+      uintptr_t rbp;
+      uintptr_t rsi;
+      uintptr_t rdi;
+      uintptr_t r8;
+      uintptr_t r9;
+      uintptr_t r10;
+      uintptr_t r11;
+      uintptr_t r12;
+      uintptr_t r13;
+      uintptr_t r14;
+      uintptr_t r15;
+    };
+  };
 #else
 # error Not ported to this architecture!
 #endif

@@ -156,6 +156,19 @@ typedef vg_addr_t vg_thread_t;
 
 #include <viengoos/rpc.h>
 
+// XXX move elsewhere?
+#ifndef USE_L4
+#define _L4_XCHG_REGS_HALT		(0x0001)
+#define _L4_XCHG_REGS_CANCEL_RECV	(0x0002)
+#define _L4_XCHG_REGS_CANCEL_SEND	(0x0004)
+#define _L4_XCHG_REGS_SET_SP		(0x0008)
+#define _L4_XCHG_REGS_SET_IP		(0x0010)
+#define _L4_XCHG_REGS_SET_FLAGS		(0x0020)
+#define _L4_XCHG_REGS_SET_USER_HANDLE	(0x0040)
+#define _L4_XCHG_REGS_SET_HALT		(0x0100)
+#define _L4_XCHG_REGS_DELIVER		(0x0200)
+#endif
+
 enum
 {
   VG_EXREGS_SET_UTCB = 0x2000,

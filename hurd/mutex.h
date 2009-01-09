@@ -36,7 +36,6 @@ typedef int ss_mutex_t;
 #ifndef _HURD_MUTEX_H
 #define _HURD_MUTEX_H
 
-#include <l4/thread.h>
 #include <assert.h>
 #include <hurd/lock.h>
 #include <viengoos/futex.h>

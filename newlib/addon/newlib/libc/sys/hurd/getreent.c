@@ -16,11 +16,14 @@
    License along with GNU Hurd.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#include <l4/thread.h>
 #include <hurd/slab.h>
 #include <hurd/storage.h>
 
 #include <sys/reent.h>
+
+#ifdef USE_L4
+#include <l4/thread.h>
+#endif
 
 static error_t
 slab_alloc (void *hook, size_t size, void **ptr)
@@ -66,6 +69,7 @@ static pthread_key_t reent_key;
 static void
 reent_key_destroy (void *data)
 {
+#ifdef USE_L4
   _L4_word_t *utcb = _L4_utcb ();
   assert (utcb[_L4_UTCB_THREAD_WORD0] == data);
 
@@ -81,6 +85,10 @@ reent_key_destroy (void *data)
   utcb[_L4_UTCB_THREAD_WORD0] = 0;
 
   hurd_slab_dealloc (&reent_slab, reent);
+#else
+#warning not ported
+  assert (0);
+#endif
 }
 
 static void
@@ -94,6 +102,7 @@ static pthread_once_t reent_key_init = PTHREAD_ONCE_INIT;
 struct _reent *
 __getreent (void)
 {
+#ifdef USE_L4
   extern int mm_init_done;
   assert (mm_init_done);
 
@@ -129,4 +138,9 @@ __getreent (void)
     }
 
   return (void *) utcb[_L4_UTCB_THREAD_WORD0];
+#else
+#warning not ported
+  assert (0);
+  return 0;
+#endif
 }
