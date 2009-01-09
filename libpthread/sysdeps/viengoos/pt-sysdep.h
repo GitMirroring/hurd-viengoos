@@ -30,13 +30,13 @@
 /* The default stack size: 2MB.  */
 #define PTHREAD_STACK_DEFAULT	(2 * 1024 * 1024)
 
-#include <hurd/exceptions.h>
+#include <hurd/thread.h>
 #include <hurd/message-buffer.h>
 
 #define PTHREAD_SYSDEP_MEMBERS					\
-  addr_t object;						\
+  vg_addr_t object;						\
   vg_thread_id_t threadid;					\
-  struct vg_utcb *utcb;						\
+  struct hurd_utcb *utcb;					\
   struct hurd_message_buffer *lock_message_buffer;		\
   /* If the above fields are valid.  */				\
   bool have_kernel_resources;					\

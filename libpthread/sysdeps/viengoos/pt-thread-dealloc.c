@@ -22,10 +22,10 @@
 
 #include <pt-internal.h>
 
-#include <hurd/exceptions.h>
+#include <hurd/thread.h>
 #include <hurd/mutex.h>
 #include <hurd/as.h>
-#include <hurd/addr.h>
+#include <viengoos/addr.h>
 #include <hurd/message-buffer.h>
 
 void

@@ -159,7 +159,6 @@ AC_ARG_ENABLE([l4-abi],
 	      AC_HELP_STRING([--enable-l4-abi=abi],
 		             [L4 ABI to use (supported are: v2, x2)]),
 	      [ac_cv_use_l4_abi=$enableval], [ac_cv_use_l4_abi=no])
-AC_DEFINE([USE_L4], [], [Whether to use L4.])
 case $ac_cv_use_l4_abi in
   v2)
     l4_abi=v2
@@ -193,6 +192,7 @@ m4_include([viengoos/config.m4])
 
 # Create links for header and library files.
 m4_include([libl4/headers.m4])
+m4_include([libviengoos/headers.m4])
 m4_include([platform/headers.m4])
 m4_include([hurd/headers.m4])
 m4_include([libhurd-ihash/headers.m4])
@@ -335,6 +335,7 @@ AC_CONFIG_FILES([Makefile
 		 libl4/x2/Makefile
 		 libl4/tests/Makefile libl4/Makefile
 		 platform/alpha/Makefile platform/x86_64/Makefile
+		 libviengoos/Makefile
 		 platform/ia32/Makefile platform/ia64/Makefile
 		 platform/powerpc/Makefile platform/powerpc64/Makefile
 		 platform/Makefile

@@ -6,11 +6,11 @@
 #include <string.h>
 #include <pthread.h>
 
-#include <hurd/activity.h>
+#include <viengoos/activity.h>
 #include <hurd/storage.h>
 #include <hurd/startup.h>
 
-static addr_t activity;
+static vg_addr_t activity;
 
 /* Initialized by the machine-specific startup-code.  */
 extern struct hurd_startup_data *__hurd_startup_data;
@@ -36,14 +36,14 @@ main (int argc, char *argv[])
 
 #define THREADS 3
   /* And the activities.  */
-  addr_t activities[THREADS];
+  vg_addr_t activities[THREADS];
 
   int i;
   for (i = 0; i < THREADS; i ++)
-    activities[i] = storage_alloc (activity, cap_activity,
+    activities[i] = storage_alloc (activity, vg_cap_activity,
 				   STORAGE_LONG_LIVED,
-				   OBJECT_POLICY_DEFAULT,
-				   ADDR_VOID).addr;
+				   VG_OBJECT_POLICY_DEFAULT,
+				   VG_ADDR_VOID).addr;
 
   bool terminate = false;
   l4_thread_id_t tids[THREADS];
@@ -101,18 +101,18 @@ main (int argc, char *argv[])
     }
 
 #define ITERATIONS 100
-  struct activity_stats stats[ITERATIONS][1 + THREADS];
+  struct vg_activity_stats stats[ITERATIONS][1 + THREADS];
 
   uintptr_t next_period = 0;
   for (i = 0; i < ITERATIONS; i ++)
     {
       debug (0, DEBUG_BOLD ("starting iteration %d (%x)"), i, l4_myself ());
 
-      struct activity_info info;
+      struct vg_activity_info info;
 
-      rm_activity_info (activity, activity,
-			activity_info_stats, next_period, &info);
-      assert (info.event == activity_info_stats);
+      vg_activity_info (activity, activity,
+			vg_activity_info_stats, next_period, &info);
+      assert (info.event == vg_activity_info_stats);
       assert (info.stats.count > 0);
       if (i != 0)
 	assertx (info.stats.stats[0].period != stats[i - 1][0].period,
@@ -124,9 +124,9 @@ main (int argc, char *argv[])
       int j;
       for (j = 0; j < THREADS; j ++)
 	{
-	  rm_activity_info (activity, activity,
-			    activity_info_stats, next_period, &info);
-	  assert (info.event == activity_info_stats);
+	  vg_activity_info (activity, activity,
+			    vg_activity_info_stats, next_period, &info);
+	  assert (info.event == vg_activity_info_stats);
 	  assert (info.stats.count > 0);
 	  stats[i][1 + j] = info.stats.stats[0];
 	}
@@ -143,7 +143,7 @@ main (int argc, char *argv[])
 
   printf ("parent ");
   for (i = 0; i < THREADS; i ++)
-    printf (ADDR_FMT " ", ADDR_PRINTF (activities[i]));
+    printf (VG_ADDR_FMT " ", VG_ADDR_PRINTF (activities[i]));
   printf ("\n");
 
   for (i = 0; i < ITERATIONS; i ++)

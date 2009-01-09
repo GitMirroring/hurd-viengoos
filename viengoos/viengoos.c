@@ -37,7 +37,7 @@ int ss_lock_trace_count;
 
 //#include <hurd/startup.h>
 #include <hurd/stddef.h>
-//#include <hurd/thread.h>
+//#include <viengoos/thread.h>
 //#include <hurd/as.h>
 
 //#include <process-spawn.h>
@@ -173,7 +173,7 @@ system_task_load (void)
 #if 0
   const char *const argv[] = { boot_modules[0].command_line, NULL };
   struct thread *thread;
-  thread = process_spawn (ADDR_VOID,
+  thread = process_spawn (VG_ADDR_VOID,
 			  (void *) boot_modules[0].start,
 			  (void *) boot_modules[0].end,
 			  argv, NULL,

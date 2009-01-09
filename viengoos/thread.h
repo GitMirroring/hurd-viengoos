@@ -23,8 +23,8 @@
 
 #include <l4.h>
 #include <errno.h>
-#include <hurd/cap.h>
-#include <hurd/thread.h>
+#include <viengoos/cap.h>
+#include <viengoos/thread.h>
 
 /* Forward.  */
 struct activity;
@@ -34,18 +34,18 @@ struct thread
   /* User accessible fields.  */
 
   /* Address space.  */
-  struct cap aspace;
+  struct vg_cap aspace;
 
   /* The current associated activity.  (Not the activity out of which
      this thread's storage is allocated!)  */
-  struct cap activity;
+  struct vg_cap activity;
 
   /* A capability designating a messenger to which to deliver
      exceptions.  */
-  struct cap exception_messenger;
+  struct vg_cap exception_messenger;
 
   /* A capability the page that contains the thread's UTCB.  */
-  struct cap utcb;
+  struct vg_cap utcb;
 
   /* Non-user-accessible fields.  */
 
@@ -63,7 +63,7 @@ struct thread
   /* Whether the thread has been commissioned (a tid allocated).  */
   uint32_t commissioned : 1;
 
-  struct object_name name;
+  struct vg_object_name name;
 };
 
 /* The hardwired base of the UTCB (2.5GB).  */
@@ -95,24 +95,11 @@ extern void thread_decommission (struct thread *thread);
    not set the pager.  */
 extern error_t thread_exregs (struct activity *principal,
 			      struct thread *thread, uintptr_t control,
-<<<<<<< .merge_file_INs1oj
-			      struct cap *aspace,
-			      uintptr_t flags, struct cap_properties properties,
-			      struct cap *activity,
-			      struct cap *exception_page,
-			      uintptr_t *sp, uintptr_t *ip,
-			      uintptr_t *eflags, uintptr_t *user_handle,
-			      struct cap *aspace_out,
-			      struct cap *activity_out,
-			      struct cap *exception_page_out);
-
-/* Send thread THREAD an exception.  */
-=======
-			      struct cap aspace,
-			      uintptr_t flags, struct cap_properties properties,
-			      struct cap activity,
-			      struct cap utcb,
-			      struct cap exception_messenger,
+			      struct vg_cap aspace,
+			      uintptr_t flags, struct vg_cap_properties properties,
+			      struct vg_cap activity,
+			      struct vg_cap utcb,
+			      struct vg_cap exception_messenger,
 			      uintptr_t *sp, uintptr_t *ip,
 			      uintptr_t *eflags, uintptr_t *user_handle);
 
@@ -127,7 +114,6 @@ extern bool thread_activate (struct activity *activity,
 
 /* Send thread THREAD's exception messenger the exception described by
    MESSAGE.  If this would block, silently discards MESSAGE.  */
->>>>>>> .merge_file_GtIkCh
 extern void thread_raise_exception (struct activity *activity,
 				    struct thread *thread,
 				    struct vg_message *message);

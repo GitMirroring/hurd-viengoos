@@ -1,3 +1,47 @@
+2008-12-17  Neal H. Walfield  <neal@gnu.org>
+
+	* sysdeps/viengoos/pt-block.c (__pthread_block): Use
+	futex_wait_using, not vg_futex_wait_using.
+	* sysdeps/viengoos/pt-wakeup.c (__pthread_wakeup): Use
+	futex_wake_using, not vg_futex_wake_using.
+
+2008-12-17  Neal H. Walfield  <neal@gnu.org>
+
+	* sysdeps/viengoos/ia32/pt-setup.c: Don't include
+	<hurd/exceptions.h> or <viengoos/thread.h>.
+	* sysdeps/viengoos/pt-startup.c (__pthread_startup): Don't include
+	<l4.h> or <hurd/exceptions.h>.  Include <hurd/thread.h>.
+	(__pthread_startup): Set pthread->threadid using hurd_myself.
+	* sysdeps/viengoos/pt-sysdep.h: Don't cinlude
+	<hurd/exceptions.h>.  Include <hurd/thread.h>.
+	* sysdeps/viengoos/pt-thread-dealloc.c: Don't include
+	<hurd/exceptions.h>.  Include <hurd/thread.h>.
+	* sysdeps/viengoos/pt-thread-start.c: Don't include
+	<viengoos/thread.h> or <hurd/exceptions.h>.  Include
+	<hurd/thread.h>.
+
+2008-12-17  Neal H. Walfield  <neal@gnu.org>
+
+	* sysdeps/generic/bits/spin-lock.h: New file.
+
+2008-12-17  Neal H. Walfield  <neal@gnu.org>
+
+	* sysdeps/generic/bits/memory.h: New file.
+
+2008-12-17  Neal H. Walfield  <neal@gnu.org>
+
+	* signal/signal-dispatch.c: Include <viengoos/math.h>.
+	(signal_dispatch): Use vg_lsb64, not l4_lsb64.
+	* sysdeps/viengoos/pt-sigstate.c (__pthread_sigstate): Likewise.
+	* signal/sigwaitinfo.c (sigwaitinfo): Use vg_msb64, not l4_msb64.
+
+2008-12-17  Neal H. Walfield  <neal@gnu.org>
+
+	* sysdeps/viengoos/bits/pthread-np.h (pthread_hurd_utcb_np):
+	Return a struct hurd_utcb *, not a struct vg_utcb *.
+	* sysdeps/viengoos/pt-sysdep.h (PTHREAD_SYSDEP_MEMBERS): Change
+	utcb's type to a struct hurd_utcb *.
+
 2008-12-11  Neal H. Walfield  <neal@gnu.org>
 
 	Update to new RPC interfaces, IPC semantics.

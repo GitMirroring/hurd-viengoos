@@ -31,7 +31,7 @@ else
 endif
 
 if TRAVERSE_HIERARCHY
-SUBDIRS = platform viengoos				\
+SUBDIRS = libviengoos platform viengoos			\
 	$(LIBC_SUBDIRS)	$(NEWLIB_SUBDIRS)		\
 	hurd libhurd-ihash libhurd-btree libbitarray	\
 	libhurd-slab					\

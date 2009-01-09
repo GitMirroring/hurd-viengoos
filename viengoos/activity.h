@@ -21,7 +21,7 @@
 #ifndef RM_ACTIVITY_H
 #define RM_ACTIVITY_H
 
-#include <hurd/activity.h>
+#include <viengoos/activity.h>
 
 #include "cap.h"
 #include "object.h"
@@ -38,21 +38,21 @@ struct activity
   /* On-disk data.  */
 
   /* Parent activity.  */
-  struct cap parent_cap;
+  struct vg_cap parent_cap;
 
   /* List of child activities (if any).  Threaded via
      SIBLING_NEXT.  */
-  struct cap children_cap;
+  struct vg_cap children_cap;
 
   /* This activity's siblings.  */
-  struct cap sibling_next_cap;
-  struct cap sibling_prev_cap;
+  struct vg_cap sibling_next_cap;
+  struct vg_cap sibling_prev_cap;
 
   /* Head of the linked list of folios allocated to this activity.  */
-  struct cap folios;
+  struct vg_cap folios;
 
   /* Policy.  */
-  struct activity_policy policy;
+  struct vg_activity_policy policy;
 
   /* Number of folios allocated to this activity (including
      children).  */
@@ -77,12 +77,12 @@ struct activity
   {
     struct activity_list active;
     struct activity_list inactive;
-  } frames_[-OBJECT_PRIORITY_MIN];
+  } frames_[-VG_OBJECT_PRIORITY_MIN];
   struct
   {
     struct activity_list active;
     struct activity_list inactive;
-  } frames[OBJECT_PRIORITY_MAX + 1];
+  } frames[VG_OBJECT_PRIORITY_MAX + 1];
 
   /* Objects that are owned by this activity and have been selected
      for eviction (DESC->EVICTION_CANDIDATE is true).  These objects
@@ -113,7 +113,7 @@ struct activity
   /* Statistics.  */
   /* The current period.  */
   unsigned char current_period;
-  struct activity_stats stats[ACTIVITY_STATS_PERIODS + 1];
+  struct vg_activity_stats stats[VG_ACTIVITY_STATS_PERIODS + 1];
 
   /* When an activity is choosen to yield pages, we first send it a
      signal asking it to free memory.  We exclude it from eviction for
@@ -130,7 +130,7 @@ struct activity
      when looking for a process to page.  */
   uintptr_t frames_excluded;
 
-  struct object_name name;
+  struct vg_object_name name;
 };
 
 LIST_CLASS(activity_children, struct activity, sibling, false)
@@ -187,7 +187,7 @@ extern void activity_deprepare (struct activity *principal,
 
 /* Set ACTIVITY's policy to POLICY.  */
 extern void activity_policy_update (struct activity *activity,
-				    struct activity_policy policy);
+				    struct vg_activity_policy policy);
 
 
 /* Starting with ACTIVITY and for each direct ancestor execute CODE.
@@ -248,22 +248,22 @@ activity_charge (struct activity *activity, int objects)
 
 /* For each child of ACTIVITY, set to CHILD and execute code.  The
    caller may destroy CHILD, however, it may not destroy any siblings.
-   Be careful of deadlock: this function calls cap_to_object, which
+   Be careful of deadlock: this function calls vg_cap_to_object, which
    calls object_find, which may take LRU_LOCK.  */
 #define activity_for_each_child(__fec_activity, __fec_child, __fec_code) \
   do {									\
     __fec_child								\
-      = (struct activity *) cap_to_object ((__fec_activity),		\
+      = (struct activity *) vg_cap_to_object ((__fec_activity),		\
 					   &(__fec_activity)->children_cap); \
     while (__fec_child)							\
       {									\
 	/* Grab the next child incase this child is destroyed.  */	\
-	struct cap __fec_next = __fec_child->sibling_next_cap;		\
+	struct vg_cap __fec_next = __fec_child->sibling_next_cap;		\
 									\
 	__fec_code;							\
 									\
 	/* Fetch the next child.  */					\
-	__fec_child = (struct activity *) cap_to_object ((__fec_activity), \
+	__fec_child = (struct activity *) vg_cap_to_object ((__fec_activity), \
 							 &__fec_next);	\
 	if (! __fec_child)						\
 	  break;							\

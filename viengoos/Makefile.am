@@ -44,7 +44,6 @@ viengoos_SOURCES =                              \
 	panic.c					\
 	sigma0.h sigma0.c			\
 	zalloc.h zalloc.c			\
-	rm.h					\
 	viengoos.h viengoos.c			\
 	boot-modules.h boot-modules.c		\
 	memory.h memory.c			\

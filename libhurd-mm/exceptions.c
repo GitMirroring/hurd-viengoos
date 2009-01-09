@@ -20,11 +20,10 @@
 
 #include <hurd/startup.h>
 #include <hurd/stddef.h>
-#include <hurd/exceptions.h>
 #include <hurd/storage.h>
 #include <hurd/thread.h>
 #include <hurd/mm.h>
-#include <hurd/rm.h>
+#include <viengoos/misc.h>
 #include <hurd/slab.h>
 #include <l4/thread.h>
 
@@ -38,7 +37,7 @@
 void
 hurd_fault_catcher_register (struct hurd_fault_catcher *catcher)
 {
-  struct vg_utcb *utcb = hurd_utcb ();
+  struct hurd_utcb *utcb = hurd_utcb ();
   assert (utcb);
   assert (catcher);
 
@@ -141,8 +140,8 @@ hurd_activation_fetch (void)
 
   /* Any reply will come in the form of a pending activation being
      delivered.  This RPC does not generate a response.  */
-  error_t err = rm_thread_activation_collect_send (ADDR_VOID, ADDR_VOID,
-						   ADDR_VOID);
+  error_t err = vg_thread_activation_collect_send (VG_ADDR_VOID, VG_ADDR_VOID,
+						   VG_ADDR_VOID);
   if (err)
     panic ("Sending thread_activation_collect failed: %d", err);
 }
@@ -153,7 +152,7 @@ hurd_activation_message_register (struct hurd_message_buffer *message_buffer)
   if (unlikely (! mm_init_done))
     return;
 
-  struct vg_utcb *utcb = hurd_utcb ();
+  struct hurd_utcb *utcb = hurd_utcb ();
   assert (utcb);
   assert (message_buffer);
 
@@ -173,7 +172,7 @@ hurd_activation_message_unregister (struct hurd_message_buffer *message_buffer)
   if (unlikely (! mm_init_done))
     return;
 
-  struct vg_utcb *utcb = hurd_utcb ();
+  struct hurd_utcb *utcb = hurd_utcb ();
   assert (utcb);
   assert (message_buffer);
   assert (utcb->extant_message == message_buffer);
@@ -199,9 +198,9 @@ activation_frame_slab_alloc (void *hook, size_t size, void **ptr)
   assert (size == PAGESIZE);
 
   struct storage storage = storage_alloc (meta_data_activity,
-					  cap_page, STORAGE_EPHEMERAL,
-					  OBJECT_POLICY_DEFAULT, ADDR_VOID);
-  *ptr = ADDR_TO_PTR (addr_extend (storage.addr, 0, PAGESIZE_LOG2));
+					  vg_cap_page, STORAGE_EPHEMERAL,
+					  VG_OBJECT_POLICY_DEFAULT, VG_ADDR_VOID);
+  *ptr = VG_ADDR_TO_PTR (vg_addr_extend (storage.addr, 0, PAGESIZE_LOG2));
 
   return 0;
 }
@@ -211,14 +210,14 @@ activation_frame_slab_dealloc (void *hook, void *buffer, size_t size)
 {
   assert (size == PAGESIZE);
 
-  addr_t addr = addr_chop (PTR_TO_ADDR (buffer), PAGESIZE_LOG2);
+  vg_addr_t addr = vg_addr_chop (VG_PTR_TO_ADDR (buffer), PAGESIZE_LOG2);
   storage_free (addr, false);
 
   return 0;
 }
 
 static void
-check_activation_frame_reserve (struct vg_utcb *utcb)
+check_activation_frame_reserve (struct hurd_utcb *utcb)
 {
   if (unlikely (! utcb->activation_stack
 		|| ! utcb->activation_stack->prev))
@@ -244,7 +243,7 @@ check_activation_frame_reserve (struct vg_utcb *utcb)
 }
 
 static struct activation_frame *
-activation_frame_alloc (struct vg_utcb *utcb)
+activation_frame_alloc (struct hurd_utcb *utcb)
 {
   struct activation_frame *activation_frame;
 
@@ -272,7 +271,7 @@ activation_frame_alloc (struct vg_utcb *utcb)
 void
 hurd_activation_stack_dump (void)
 {
-  struct vg_utcb *utcb = hurd_utcb ();
+  struct hurd_utcb *utcb = hurd_utcb ();
 
   int depth = 0;
   struct activation_frame *activation_frame;
@@ -300,7 +299,7 @@ hurd_activation_stack_dump (void)
 
 void
 hurd_activation_handler_normal (struct activation_frame *activation_frame,
-				struct vg_utcb *utcb)
+				struct hurd_utcb *utcb)
 {
   assert (utcb == hurd_utcb ());
   assert (activation_frame->canary == ACTIVATION_FRAME_CANARY);
@@ -340,24 +339,24 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
       uintptr_t label = vg_message_word (mb->reply, 0);
       switch (label)
 	{
-	case ACTIVATION_fault:
+	case VG_ACTIVATION_fault:
 	  {
-	    addr_t fault;
+	    vg_addr_t fault;
 	    uintptr_t ip;
 	    uintptr_t sp;
-	    struct activation_fault_info info;
+	    struct vg_activation_fault_info info;
 
 	    error_t err;
-	    err = activation_fault_send_unmarshal (mb->reply,
-						   &fault, &sp, &ip, &info,
-						   NULL);
+	    err = vg_activation_fault_send_unmarshal (mb->reply,
+						      &fault, &sp, &ip, &info,
+						      NULL);
 	    if (err)
 	      panic ("Failed to unmarshal exception: %d", err);
 
-	    debug (5, "Fault at " ADDR_FMT " (ip: %p, sp: %p, eax: %p, "
+	    debug (5, "Fault at " VG_ADDR_FMT " (ip: %p, sp: %p, eax: %p, "
 		   "ebx: %p, ecx: %p, edx: %p, edi: %p, esi: %p, ebp: %p, "
 		   "eflags: %p)",
-		   ADDR_PRINTF (fault),
+		   VG_ADDR_PRINTF (fault),
 		   (void *) ip, (void *) sp,
 		   (void *) activation_frame->eax,
 		   (void *) activation_frame->ebx,
@@ -375,7 +374,7 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 	      r = map_fault (fault, ip, info);
 	    if (! r)
 	      {
-		uintptr_t f = (uintptr_t) ADDR_TO_PTR (fault);
+		uintptr_t f = (uintptr_t) VG_ADDR_TO_PTR (fault);
 		struct hurd_fault_catcher *catcher;
 		for (catcher = utcb->catchers; catcher; catcher = catcher->next)
 		  {
@@ -404,10 +403,10 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 		    if (as_rwlock_owner == l4_myself ())
 		      debug (0, "I hold as_rwlock!");
 
-		    debug (0, "SIGSEGV at " ADDR_FMT " "
+		    debug (0, "SIGSEGV at " VG_ADDR_FMT " "
 			   "(ip: %p, sp: %p, eax: %p, ebx: %p, ecx: %p, "
 			   "edx: %p, edi: %p, esi: %p, ebp: %p, eflags: %p)",
-			   ADDR_PRINTF (fault),
+			   VG_ADDR_PRINTF (fault),
 			   (void *) ip, (void *) sp,
 			   (void *) activation_frame->eax,
 			   (void *) activation_frame->ebx,
@@ -423,7 +422,7 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 		    siginfo_t si;
 		    memset (&si, 0, sizeof (si));
 		    si.si_signo = SIGSEGV;
-		    si.si_addr = ADDR_TO_PTR (fault);
+		    si.si_addr = VG_ADDR_TO_PTR (fault);
 
 		    /* XXX: Should set si.si_code to SEGV_MAPERR or
 		       SEGV_ACCERR.  */
@@ -451,7 +450,7 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 
 #ifndef NDEBUG
 static uintptr_t
-crc (struct vg_utcb *utcb)
+crc (struct hurd_utcb *utcb)
 {
   uintptr_t crc = 0;
   uintptr_t *p;
@@ -463,15 +462,15 @@ crc (struct vg_utcb *utcb)
 #endif
 
 struct activation_frame *
-hurd_activation_handler_activated (struct vg_utcb *utcb)
+hurd_activation_handler_activated (struct hurd_utcb *utcb)
 {
   assert (((uintptr_t) utcb & (PAGESIZE - 1)) == 0);
   assert (utcb->canary0 == UTCB_CANARY0);
   assert (utcb->canary1 == UTCB_CANARY1);
-  assert (utcb->activated_mode);
+  assert (utcb->vg.activated_mode);
   /* XXX: Assumption that stack grows down...  */
-  assert (utcb->activation_handler_sp - PAGESIZE <= (uintptr_t) &utcb);
-  assert ((uintptr_t) &utcb <= utcb->activation_handler_sp);
+  assert (utcb->vg.activation_handler_sp - PAGESIZE <= (uintptr_t) &utcb);
+  assert ((uintptr_t) &utcb <= utcb->vg.activation_handler_sp);
 
   if (unlikely (! mm_init_done))
     /* Just returns: during initialization, we don't except any faults or
@@ -485,14 +484,14 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
   assertx (utcb == hurd_utcb (),
 	   "%p != %p (func: %p; ip: %p, sp: %p)",
 	   utcb, hurd_utcb (), hurd_utcb,
-	   (void *) utcb->saved_ip, (void *) utcb->saved_sp);
+	   (void *) utcb->vg.saved_ip, (void *) utcb->vg.saved_sp);
 
   debug (5, "Activation handler called (utcb: %p)", utcb);
 
   struct hurd_message_buffer *mb
-    = (struct hurd_message_buffer *) (uintptr_t) utcb->messenger_id;
+    = (struct hurd_message_buffer *) (uintptr_t) utcb->vg.messenger_id;
 
-  debug (5, "Got message %llx (utcb: %p)", utcb->messenger_id, utcb);
+  debug (5, "Got message %llx (utcb: %p)", utcb->vg.messenger_id, utcb);
 
   assert (mb->magic == HURD_MESSAGE_BUFFER_MAGIC);
 
@@ -524,7 +523,7 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
 	    err = vg_message_word (mb->reply, 0);
 
 	  debug (5, "Extant RPC: %s (%d) -> %d",
-		 rm_method_id_string (label), label, err);
+		 vg_method_id_string (label), label, err);
 	}
 #endif
 
@@ -543,24 +542,24 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
       uintptr_t label = vg_message_word (mb->reply, 0);
       switch (label)
 	{
-	case ACTIVATION_fault:
+	case VG_ACTIVATION_fault:
 	  {
-	    addr_t fault;
+	    vg_addr_t fault;
 	    uintptr_t ip;
 	    uintptr_t sp;
-	    struct activation_fault_info info;
+	    struct vg_activation_fault_info info;
 
 	    error_t err;
-	    err = activation_fault_send_unmarshal (mb->reply,
-						   &fault, &sp, &ip, &info,
-						   NULL);
+	    err = vg_activation_fault_send_unmarshal (mb->reply,
+						      &fault, &sp, &ip, &info,
+						      NULL);
 	    if (err)
 	      panic ("Failed to unmarshal exception: %d", err);
 
-	    debug (4, "Fault at " ADDR_FMT "(ip: %x, sp: %x).",
-		   ADDR_PRINTF (fault), ip, sp);
+	    debug (4, "Fault at " VG_ADDR_FMT "(ip: %x, sp: %x).",
+		   VG_ADDR_PRINTF (fault), ip, sp);
 
-	    uintptr_t f = (uintptr_t) ADDR_TO_PTR (fault);
+	    uintptr_t f = (uintptr_t) VG_ADDR_TO_PTR (fault);
 	    uintptr_t stack_page = (sp & ~(PAGESIZE - 1));
 	    uintptr_t fault_page = (f & ~(PAGESIZE - 1));
 	    if (stack_page == fault_page
@@ -569,8 +568,8 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
 		 the following page.  It is likely a stack fault.
 		 Handle it using the alternate stack.  */
 	      {
-		debug (5, "Stack fault at " ADDR_FMT "(ip: %x, sp: %x).",
-		       ADDR_PRINTF (fault), ip, sp);
+		debug (5, "Stack fault at " VG_ADDR_FMT "(ip: %x, sp: %x).",
+		       VG_ADDR_PRINTF (fault), ip, sp);
 
 		assert (! utcb->alternate_stack_inuse);
 		utcb->alternate_stack_inuse = true;
@@ -580,9 +579,9 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
 		activation_frame->normal_mode_stack = utcb->alternate_stack;
 	      }
 
-	    debug (5, "Handling fault at " ADDR_FMT " in normal mode "
+	    debug (5, "Handling fault at " VG_ADDR_FMT " in normal mode "
 		   "(ip: %x, sp: %x).",
-		   ADDR_PRINTF (fault), ip, sp);
+		   VG_ADDR_PRINTF (fault), ip, sp);
 
 	    break;
 	  }
@@ -594,9 +593,9 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
       /* Unblock the exception handler messenger.  */
       error_t err = vg_ipc (VG_IPC_RECEIVE | VG_IPC_RECEIVE_ACTIVATE
 			    | VG_IPC_RETURN,
-			    ADDR_VOID, utcb->exception_buffer->receiver,
-			    ADDR_VOID,
-			    ADDR_VOID, ADDR_VOID, ADDR_VOID, ADDR_VOID);
+			    VG_ADDR_VOID, utcb->exception_buffer->receiver,
+			    VG_ADDR_VOID,
+			    VG_ADDR_VOID, VG_ADDR_VOID, VG_ADDR_VOID, VG_ADDR_VOID);
       assert (! err);
     }
   else if (mb->just_free)
@@ -608,7 +607,7 @@ hurd_activation_handler_activated (struct vg_utcb *utcb)
   else
     {
       panic ("Unknown messenger %llx (extant: %p; exception: %p) (label: %d)",
-	     utcb->messenger_id,
+	     utcb->vg.messenger_id,
 	     utcb->extant_message, utcb->exception_buffer,
 	     vg_message_word (mb->reply, 0));
     }
@@ -643,9 +642,9 @@ static char activation_handler_area0[PAGESIZE]
   __attribute__ ((aligned (PAGESIZE)));
 static char activation_handler_msg[PAGESIZE]
   __attribute__ ((aligned (PAGESIZE)));
-static struct vg_utcb *initial_utcb = (void *) &activation_handler_area0[0];
+static struct hurd_utcb *initial_utcb = (void *) &activation_handler_area0[0];
 
-static struct vg_utcb *
+static struct hurd_utcb *
 simple_utcb_fetcher (void)
 {
   assert (initial_utcb->canary0 == UTCB_CANARY0);
@@ -654,7 +653,7 @@ simple_utcb_fetcher (void)
   return initial_utcb;
 }
 
-struct vg_utcb *(*hurd_utcb) (void);
+struct hurd_utcb *(*hurd_utcb) (void);
 
 void
 hurd_activation_handler_init_early (void)
@@ -664,29 +663,29 @@ hurd_activation_handler_init_early (void)
 
   hurd_utcb = simple_utcb_fetcher;
 
-  struct vg_utcb *utcb = hurd_utcb ();
+  struct hurd_utcb *utcb = hurd_utcb ();
   assert (utcb == initial_utcb);
 
   /* XXX: We assume the stack grows down!  SP is set to the end of the
      exception page.  */
-  utcb->activation_handler_sp
+  utcb->vg.activation_handler_sp
     = (uintptr_t) activation_handler_area0 + sizeof (activation_handler_area0);
 
   /* The word beyond the base of the stack is interpreted as a pointer
      to the exception page.  Make it so.  */
-  utcb->activation_handler_sp -= sizeof (void *);
-  * (void **) utcb->activation_handler_sp = utcb;
+  utcb->vg.activation_handler_sp -= sizeof (void *);
+  * (void **) utcb->vg.activation_handler_sp = utcb;
 
-  utcb->activation_handler_ip = (uintptr_t) &hurd_activation_handler_entry;
-  utcb->activation_handler_end = (uintptr_t) &hurd_activation_handler_end;
+  utcb->vg.activation_handler_ip = (uintptr_t) &hurd_activation_handler_entry;
+  utcb->vg.activation_handler_end = (uintptr_t) &hurd_activation_handler_end;
 
-  struct hurd_thread_exregs_in in;
+  struct vg_thread_exregs_in in;
   memset (&in, 0, sizeof (in));
 
   struct vg_message *msg = (void *) &activation_handler_msg[0];
-  rm_thread_exregs_send_marshal (msg, HURD_EXREGS_SET_UTCB, in,
-				 ADDR_VOID, ADDR_VOID,
-				 PTR_TO_PAGE (utcb), ADDR_VOID,
+  vg_thread_exregs_send_marshal (msg, VG_EXREGS_SET_UTCB, in,
+				 VG_ADDR_VOID, VG_ADDR_VOID,
+				 VG_PTR_TO_PAGE (utcb), VG_ADDR_VOID,
 				 __hurd_startup_data->messengers[1]);
 
   error_t err;
@@ -696,21 +695,21 @@ hurd_activation_handler_init_early (void)
 		     | VG_IPC_RECEIVE_INLINE
 		     | VG_IPC_SEND_SET_THREAD_TO_CALLER
 		     | VG_IPC_SEND_SET_ASROOT_TO_CALLERS,
-		     ADDR_VOID,
-		     __hurd_startup_data->messengers[1], ADDR_VOID, ADDR_VOID,
-		     ADDR_VOID, __hurd_startup_data->thread,
-		     __hurd_startup_data->messengers[0], PTR_TO_PAGE (msg),
-		     0, 0, ADDR_VOID);
+		     VG_ADDR_VOID,
+		     __hurd_startup_data->messengers[1], VG_ADDR_VOID, VG_ADDR_VOID,
+		     VG_ADDR_VOID, __hurd_startup_data->thread,
+		     __hurd_startup_data->messengers[0], VG_PTR_TO_PAGE (msg),
+		     0, 0, VG_ADDR_VOID);
   if (err)
     panic ("Failed to send IPC: %d", err);
-  if (utcb->inline_words[0])
-    panic ("Failed to install utcb page: %d", utcb->inline_words[0]);
+  if (utcb->vg.inline_words[0])
+    panic ("Failed to install utcb page: %d", utcb->vg.inline_words[0]);
 }
 
 void
 hurd_activation_handler_init (void)
 {
-  struct vg_utcb *utcb;
+  struct hurd_utcb *utcb;
   error_t err = hurd_activation_state_alloc (__hurd_startup_data->thread,
 					     &utcb);
   if (err)
@@ -730,14 +729,14 @@ hurd_activation_handler_init (void)
 #define ACTIVATION_AREA_SIZE (1 << ACTIVATION_AREA_SIZE_LOG2)
 
 error_t
-hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
+hurd_activation_state_alloc (vg_addr_t thread, struct hurd_utcb **utcbp)
 {
-  debug (5, DEBUG_BOLD ("allocating activation state for " ADDR_FMT),
-	 ADDR_PRINTF (thread));
+  debug (5, DEBUG_BOLD ("allocating activation state for " VG_ADDR_FMT),
+	 VG_ADDR_PRINTF (thread));
 
-  addr_t activation_area = as_alloc (ACTIVATION_AREA_SIZE_LOG2, 1, true);
+  vg_addr_t activation_area = as_alloc (ACTIVATION_AREA_SIZE_LOG2, 1, true);
   void *activation_area_base
-    = ADDR_TO_PTR (addr_extend (activation_area,
+    = VG_ADDR_TO_PTR (vg_addr_extend (activation_area,
 				0, ACTIVATION_AREA_SIZE_LOG2));
 
   debug (0, "Activation area: %p-%p",
@@ -746,22 +745,22 @@ hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
   int page_count = 0;
   /* Be careful!  We assume that pages is properly set up after at
      most 2 allocations!  */
-  addr_t pages_[2];
-  addr_t *pages = pages_;
+  vg_addr_t pages_[2];
+  vg_addr_t *pages = pages_;
 
   void alloc (void *addr)
   {
-    addr_t slot = addr_chop (PTR_TO_ADDR (addr), PAGESIZE_LOG2);
+    vg_addr_t slot = vg_addr_chop (VG_PTR_TO_ADDR (addr), PAGESIZE_LOG2);
 
     as_ensure (slot);
 
     struct storage storage;
-    storage = storage_alloc (ADDR_VOID, cap_page,
+    storage = storage_alloc (VG_ADDR_VOID, vg_cap_page,
 			     STORAGE_LONG_LIVED,
-			     OBJECT_POLICY_DEFAULT,
+			     VG_OBJECT_POLICY_DEFAULT,
 			     slot);
 
-    if (ADDR_IS_VOID (storage.addr))
+    if (VG_ADDR_IS_VOID (storage.addr))
       panic ("Failed to allocate page for exception state");
 
     if (pages == pages_)
@@ -780,7 +779,7 @@ hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
   int page = SKIP;
 
   /* Allocate the utcb.  */
-  struct vg_utcb *utcb = activation_area_base + page * PAGESIZE;
+  struct hurd_utcb *utcb = activation_area_base + page * PAGESIZE;
   alloc (utcb);
   page += 1 + SKIP;
 
@@ -790,30 +789,31 @@ hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
      XXX: We assume the stack grows down!  */
 #ifndef NDEBUG
   /* Use a dedicated page.  */
-  utcb->activation_handler_sp
+  utcb->vg.activation_handler_sp
     = (uintptr_t) activation_area_base + page * PAGESIZE;
-  alloc ((void *) utcb->activation_handler_sp);
+  alloc ((void *) utcb->vg.activation_handler_sp);
 
-  utcb->activation_handler_sp += PAGESIZE;
+  utcb->vg.activation_handler_sp += PAGESIZE;
   page += 1 + SKIP;
 #else
   /* Use the end of the UTCB.  */
-  utcb->activation_handler_sp = utcb + PAGESIZE;
+  utcb->vg.activation_handler_sp = (void *) utcb + PAGESIZE;
 #endif
 
   /* At the top of the stack page, we use some space to remember the
      storage we allocate so that we can free it later.  */
-  utcb->activation_handler_sp
-    -= sizeof (addr_t) * ACTIVATION_AREA_SIZE / PAGESIZE;
-  memset (utcb->activation_handler_sp, 0,
-	  sizeof (addr_t) * ACTIVATION_AREA_SIZE / PAGESIZE);
-  memcpy (utcb->activation_handler_sp, pages, sizeof (addr_t) * page_count);
-  pages = (addr_t *) utcb->activation_handler_sp;
+  utcb->vg.activation_handler_sp
+    -= sizeof (vg_addr_t) * ACTIVATION_AREA_SIZE / PAGESIZE;
+  memset ((void *) utcb->vg.activation_handler_sp, 0,
+	  sizeof (vg_addr_t) * ACTIVATION_AREA_SIZE / PAGESIZE);
+  memcpy ((void *) utcb->vg.activation_handler_sp, pages,
+	  sizeof (vg_addr_t) * page_count);
+  pages = (vg_addr_t *) utcb->vg.activation_handler_sp;
 
   /* The word beyond the base of the stack is a pointer to the
      exception page.  */
-  utcb->activation_handler_sp -= sizeof (void *);
-  * (void **) utcb->activation_handler_sp = utcb;
+  utcb->vg.activation_handler_sp -= sizeof (void *);
+  * (void **) utcb->vg.activation_handler_sp = utcb;
 
 
   /* And a medium-sized alternate stack.  */
@@ -829,8 +829,8 @@ hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
   utcb->alternate_stack = a;
 
 
-  utcb->activation_handler_ip = (uintptr_t) &hurd_activation_handler_entry;
-  utcb->activation_handler_end = (uintptr_t) &hurd_activation_handler_end;
+  utcb->vg.activation_handler_ip = (uintptr_t) &hurd_activation_handler_entry;
+  utcb->vg.activation_handler_end = (uintptr_t) &hurd_activation_handler_end;
 
   utcb->exception_buffer = hurd_message_buffer_alloc_long ();
   utcb->extant_message = NULL;
@@ -841,38 +841,43 @@ hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
   debug (5, "Activation area: %p-%p; utcb: %p; stack: %p; alt stack: %p",
 	 (void *) activation_area_base,
 	 (void *) activation_area_base + ACTIVATION_AREA_SIZE - 1,
-	 utcb, (void *) utcb->activation_handler_sp, utcb->alternate_stack);
+	 utcb, (void *) utcb->vg.activation_handler_sp, utcb->alternate_stack);
 
 
   /* Unblock the exception handler messenger.  */
   error_t err = vg_ipc (VG_IPC_RECEIVE | VG_IPC_RECEIVE_ACTIVATE
 			| VG_IPC_RETURN,
-			ADDR_VOID, utcb->exception_buffer->receiver, ADDR_VOID,
-			ADDR_VOID, ADDR_VOID, ADDR_VOID, ADDR_VOID);
+			VG_ADDR_VOID, utcb->exception_buffer->receiver, VG_ADDR_VOID,
+			VG_ADDR_VOID, VG_ADDR_VOID, VG_ADDR_VOID, VG_ADDR_VOID);
   assert (! err);
 
 
   *utcbp = utcb;
 
-  struct hurd_thread_exregs_in in;
-  struct hurd_thread_exregs_out out;
+  struct vg_thread_exregs_in in;
+  struct vg_thread_exregs_out out;
 
-  err = rm_thread_exregs (ADDR_VOID, thread,
-			  HURD_EXREGS_SET_UTCB
-			  | HURD_EXREGS_SET_EXCEPTION_MESSENGER,
-			  in, ADDR_VOID, ADDR_VOID,
-			  PTR_TO_PAGE (utcb), utcb->exception_buffer->receiver,
+  err = vg_thread_exregs (VG_ADDR_VOID, thread,
+			  VG_EXREGS_SET_UTCB
+			  | VG_EXREGS_SET_EXCEPTION_MESSENGER,
+			  in, VG_ADDR_VOID, VG_ADDR_VOID,
+			  VG_PTR_TO_PAGE (utcb),
+			  utcb->exception_buffer->receiver,
 			  &out, NULL, NULL, NULL, NULL);
   if (err)
     panic ("Failed to install utcb");
 
-  err = rm_cap_copy (ADDR_VOID,
+  err = vg_cap_copy (VG_ADDR_VOID,
 		     utcb->exception_buffer->receiver,
-		     ADDR (VG_MESSENGER_THREAD_SLOT, VG_MESSENGER_SLOTS_LOG2),
-		     ADDR_VOID, thread,
-		     0, CAP_PROPERTIES_DEFAULT);
+		     VG_ADDR (VG_MESSENGER_THREAD_SLOT, VG_MESSENGER_SLOTS_LOG2),
+		     VG_ADDR_VOID, thread,
+		     0, VG_CAP_PROPERTIES_DEFAULT);
   if (err)
     panic ("Failed to set messenger's thread");
+
+  err = vg_thread_id (VG_ADDR_VOID, thread, &utcb->tid);
+  if (err)
+    panic ("Failed to get thread id");
 
   check_activation_frame_reserve (utcb);
 
@@ -880,7 +885,7 @@ hurd_activation_state_alloc (addr_t thread, struct vg_utcb **utcbp)
 }
 
 void
-hurd_activation_state_free (struct vg_utcb *utcb)
+hurd_activation_state_free (struct hurd_utcb *utcb)
 {
   assert (utcb->canary0 == UTCB_CANARY0);
   assert (utcb->canary1 == UTCB_CANARY1);
@@ -900,20 +905,20 @@ hurd_activation_state_free (struct vg_utcb *utcb)
   /* Free the allocated storage.  */
   /* Copy the array as we're going to free the storage that it is
      in.  */
-  addr_t pages[ACTIVATION_AREA_SIZE / PAGESIZE];
+  vg_addr_t pages[ACTIVATION_AREA_SIZE / PAGESIZE];
   memcpy (pages,
-	  utcb->activation_handler_sp + sizeof (uintptr_t),
-	  sizeof (addr_t) * ACTIVATION_AREA_SIZE / PAGESIZE);
+	  (void *) utcb->vg.activation_handler_sp + sizeof (uintptr_t),
+	  sizeof (vg_addr_t) * ACTIVATION_AREA_SIZE / PAGESIZE);
 
   int i;
   for (i = 0; i < sizeof (pages) / sizeof (pages[0]); i ++)
-    if (! ADDR_IS_VOID (pages[i]))
+    if (! VG_ADDR_IS_VOID (pages[i]))
       storage_free (pages[i], false);
 
   /* Finally, free the address space.  */
   int page = SKIP;
   void *activation_area_base = (void *) utcb - page * PAGESIZE;
-  as_free (addr_chop (PTR_TO_ADDR (activation_area_base),
+  as_free (vg_addr_chop (VG_PTR_TO_ADDR (activation_area_base),
 		      ACTIVATION_AREA_SIZE_LOG2),
 	   false);
 }
