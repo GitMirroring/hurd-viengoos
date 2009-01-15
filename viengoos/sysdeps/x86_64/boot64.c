@@ -28,6 +28,11 @@
 #include "arch.h"
 #include "output.h"
 #include "x86-64.h"
+#include "gdt.h"
+#include "idt.h"
+#include "pic.h"
+#include "timer.h"
+#include "tss.h"
 
 #include "../generic/multiboot.h"
 
@@ -145,10 +150,29 @@ cmain (uint32_t magic, uint32_t addr)
 }
 
 
+/* our stack. NOT boot data. Aligned according to abi conventions */
+char stack[STACK_SIZE] __attribute__((__aligned__(16)));
+
+
 void
 arch_bootstrap (void)
 {
-  panic ("Unimplemented: arch_bootstrap");
+  /* setup gdt (also does syscall/sysret setup) */
+  gdt_init ();
+
+  /* setup tss */
+  tss_init ();
+
+  /* setup idt */
+  idt_init ();
+
+  /* setup pic XXX move to platform */
+  pic_init ();
+
+  /* setup timer XXX move to platform */
+  setup_timer ();
+
+  panic ("unfinished\n");
 
 #if 0
   /* Reserve the rm binary.  */
