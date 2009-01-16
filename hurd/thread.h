@@ -70,6 +70,29 @@ struct activation_frame
     uintptr_t regs[17];
     struct
     {
+#define AF_REGS_FMT                                            \
+      "rsp: %p, rip: %p, rax: %p, rbx: %p, rcx: %p, rdx: %p, " \
+      "rbp: %p, rsi: %p, rdi: %p, r8: %p, r9: %p, r10: %p, "   \
+      "r11: %p, r12: %p, r13: %p, r14: %p, r15: %p"
+#define AF_REGS_PRINTF(activation_frame)       \
+      (void *) activation_frame->rsp,          \
+      (void *) activation_frame->rip,          \
+      (void *) activation_frame->rax,          \
+      (void *) activation_frame->rbx,          \
+      (void *) activation_frame->rcx,          \
+      (void *) activation_frame->rdx,          \
+      (void *) activation_frame->rbp,          \
+      (void *) activation_frame->rsi,          \
+      (void *) activation_frame->rdi,          \
+      (void *) activation_frame->r8,           \
+      (void *) activation_frame->r9,           \
+      (void *) activation_frame->r10,          \
+      (void *) activation_frame->r11,          \
+      (void *) activation_frame->r12,          \
+      (void *) activation_frame->r13,          \
+      (void *) activation_frame->r14,          \
+      (void *) activation_frame->r15
+
       // XXX guess
       uintptr_t rsp;
       uintptr_t rip;
