@@ -24,6 +24,12 @@ if ARCH_IA32
   ARCH_KERNEL_SOURCES = ia32-setjmp.S 
 endif
 
+if ARCH_X86_64
+  ARCH_COMMON_SOURCES = 
+  ARCH_USER_SOURCES = ia32-cmain.c x86-64-crt0.S
+  ARCH_KERNEL_SOURCES = 
+endif
+
 if ! ENABLE_TESTS
 noinst_LIBRARIES = libc-parts.a libc-kernel.a
 endif

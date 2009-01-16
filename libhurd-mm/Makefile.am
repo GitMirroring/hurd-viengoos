@@ -21,6 +21,9 @@
 if ARCH_IA32
   ARCH_SOURCES = ia32-exception-entry.S
 endif
+if ARCH_X86_64
+  ARCH_SOURCES = x86-64-exception-entry.S
+endif
 
 if ENABLE_TESTS
 lib_LIBRARIES = libas-check.a
@@ -33,7 +36,7 @@ includehurd_HEADERS = mm.h storage.h as.h
 
 libhurd_mm_a_CPPFLAGS = $(USER_CPPFLAGS)
 libhurd_mm_a_CCASFLAGS = $(USER_CPPFLAGS) -DASM
-libhurd_mm_a_CFLAGS = $(USER_CFLAGS) -mpreferred-stack-boundary=2
+libhurd_mm_a_CFLAGS = $(USER_CFLAGS) -mpreferred-stack-boundary=4
 libhurd_mm_a_SOURCES = mm.h			\
 	bits.h					\
 	mm-init.c				\
@@ -55,10 +58,10 @@ libhurd_mm_a_SOURCES = mm.h			\
 
 libas_kernel_a_CPPFLAGS = $(KERNEL_CPPFLAGS)
 libas_kernel_a_CCASFLAGS = $(KERNEL_CPPFLAGS) -DASM
-libas_kernel_a_CFLAGS = $(KERNEL_CFLAGS) -mpreferred-stack-boundary=2
+libas_kernel_a_CFLAGS = $(KERNEL_CFLAGS)
 libas_kernel_a_SOURCES = as.h bits.h as-build.c as-lookup.c as-dump.c
 
 libas_check_a_CPPFLAGS = $(CHECK_CPPFLAGS) -DRM_INTERN
 libas_check_a_CCASFLAGS = $(CHECK_CPPFLAGS) -DASM
-libas_check_a_CFLAGS = $(KERNEL_CFLAGS) -mpreferred-stack-boundary=2
+libas_check_a_CFLAGS = $(CHECK_CFLAGS)
 libas_check_a_SOURCES = as.h bits.h as-build.c as-lookup.c as-dump.c

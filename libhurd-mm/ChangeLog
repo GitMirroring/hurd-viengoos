@@ -1,5 +1,14 @@
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
+	* Makefile.am (ARCH_SOURCES) [ARCH_X86_64]: Define.
+	(libhurd_mm_a_CFLAGS): Set preferred stack boundary to 2^4, not
+	2^2.
+	(libas_kernel_a_CFLAGS): Don't set a preferred stack boundary.
+	(libas_check_a_CFLAGS): Likewise.
+	* x86-64-exception-entry.S: New stub file.
+
+2009-01-16  Neal H. Walfield  <neal@gnu.org>
+
 	* anonymous.h: Don't include <l4/thread.h>.  Include
 	<viengoos/thread.h>.
 	(struct anonymous_pager): Change fill_thread's type to
