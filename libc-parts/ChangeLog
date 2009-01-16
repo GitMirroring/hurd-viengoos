@@ -1,5 +1,9 @@
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
+	* loader.c (loader_elf_load): Add support for ELF 64 and x86-64.
+
+2009-01-16  Neal H. Walfield  <neal@gnu.org>
+
 	* _exit.c (_exit): Use sched_yield, not l4_yield.
 	* backtrace.c [USE_L4]: Only include <l4.h> in this case.
 	[! RM_INTERN]: Include <hurd/thread.h>.

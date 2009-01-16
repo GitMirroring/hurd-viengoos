@@ -24,6 +24,7 @@
 
 #include <hurd/stddef.h>
 #include <string.h>
+
 #include <bits/wordsize.h>
 #include <endian.h>
 
@@ -37,16 +38,37 @@ loader_elf_load (loader_allocate_object_callback_t alloc,
 		 loader_lookup_object_callback_t lookup,
 		 void *start, void *end, uintptr_t *entry)
 {
-  Elf32_Ehdr *elf = (Elf32_Ehdr *) start;
+  unsigned char *ident = ((Elf32_Ehdr *) start)->e_ident;
 
-  if (elf->e_ident[EI_MAG0] != ELFMAG0
-      || elf->e_ident[EI_MAG1] != ELFMAG1
-      || elf->e_ident[EI_MAG2] != ELFMAG2
-      || elf->e_ident[EI_MAG3] != ELFMAG3)
+  if (ident[EI_MAG0] != ELFMAG0
+      || ident[EI_MAG1] != ELFMAG1
+      || ident[EI_MAG2] != ELFMAG2
+      || ident[EI_MAG3] != ELFMAG3)
     {
       debug (0, "Not an ELF file");
       return false;
     }
+
+  /* FIXME: Some architectures support both word sizes.  */
+  if (ident[EI_CLASS] !=
+#if __WORDSIZE == 32
+      1
+#elif __WORDSIZE == 64
+      2
+#else
+# error __WORDSIZE invalid.
+#endif
+      )
+    {
+      debug (0, "Unsupported word size");
+      return false;
+    }
+
+#if __WORDSIZE == 32
+  Elf32_Ehdr *elf = start;
+#else
+  Elf64_Ehdr *elf = start;
+#endif
 
   if (elf->e_type != ET_EXEC)
     {
@@ -57,16 +79,6 @@ loader_elf_load (loader_allocate_object_callback_t alloc,
   if (!elf->e_phoff)
     {
       debug (0, "No valid program header offset");
-      return false;
-    }
-
-  /* FIXME: Some architectures support both word sizes.  */
-  if (!((elf->e_ident[EI_CLASS] == ELFCLASS32
-	 && __WORDSIZE == 32)
-	|| (elf->e_ident[EI_CLASS] == ELFCLASS64
-	    && __WORDSIZE == 64)))
-    {
-      debug (0, "Invalid word size");
       return false;
     }
 
@@ -83,6 +95,8 @@ loader_elf_load (loader_allocate_object_callback_t alloc,
 # define elf_machine EM_386
 #elif PPC
 # define elf_machine EM_PPC
+#elif __x86_64__
+# define elf_machine EM_X86_64
 #else
 # error Not ported to this architecture!
 #endif
@@ -98,8 +112,13 @@ loader_elf_load (loader_allocate_object_callback_t alloc,
   int i;
   for (i = 0; i < elf->e_phnum; i++)
     {
-      Elf32_Phdr *ph = (Elf32_Phdr *) (start + elf->e_phoff
-				       + i * elf->e_phentsize);
+#if __WORDSIZE == 32
+      Elf32_Phdr *ph;
+#elif __WORDSIZE == 64
+      Elf64_Phdr *ph;
+#endif
+
+      ph = (void *) (start + elf->e_phoff + i * elf->e_phentsize);
       if (ph->p_type != PT_LOAD)
 	continue;
 
