@@ -58,20 +58,16 @@ viengoos_SOURCES =                              \
 	pager.h pager.c				\
 	list.h
 
-#viengoos_LDADD = \
-#	../libhurd-btree/libhurd-btree.a \
-#	../libhurd-ihash/libhurd-ihash-kernel.a \
-#	../libhurd-mm/libas-kernel.a \
-#	../libc-parts/libc-kernel.a \
-#	../libhurd-mm/libas-kernel.a \
-#	../newlib/libc-routines.a \
-#	-lgcc
-viengoos_LDADD = \
-        sysdeps/${arch}/libkernel-arch.a \
-        sysdeps/generic/libkernel-generic.a \
-	../libhurd-btree/libhurd-btree-kernel.a \
-	../libhurd-ihash/libhurd-ihash-kernel.a \
-        -lgcc
+viengoos_LDADD =				\
+        sysdeps/${arch}/libkernel-arch.a	\
+        sysdeps/generic/libkernel-generic.a	\
+	../libhurd-btree/libhurd-btree.a	\
+	../libhurd-ihash/libhurd-ihash-kernel.a	\
+	../libhurd-mm/libas-kernel.a		\
+	../libc-parts/libc-kernel.a		\
+	../libhurd-mm/libas-kernel.a		\
+	../newlib/libc-routines.a		\
+	-lgcc
 viengoos_LDFLAGS = -N -nostdlib -T $(srcdir)/sysdeps/${arch}/kernel.lds
 
 TESTS = t-as t-activity t-link t-guard
