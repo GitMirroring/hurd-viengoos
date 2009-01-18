@@ -269,13 +269,13 @@ profile_stats_dump (void)
 	      order[j + 1] = t;
 	    }
 
-      s_printf ("Thread: %x\n", pb->tid);
+      s_printf ("Thread: "VG_THREAD_ID_FMT"\n", pb->tid);
       for (j = 0; j < count; j ++)
 	{
 	  i = order[j];
 	  if (pb->call_sites[i].calls)
-	    s_printf ("%s%s%s%s%s: %s%d calls (%d nested),\t%s%lld ms,"
-		      "\t%lld.%d us/call,\t%d%% total,\t%d%% profiled\n",
+	    s_printf ("%s%s%s%s%s: %s%d calls (%d nested),\t%s%"PRId64" ms,"
+		      "\t%"PRId64".%d us/call,\t%d%% total,\t%d%% profiled\n",
 		      &spaces[strlen (pb->call_sites[i].name ?: "")
 			      + strlen (pb->call_sites[i].name2 ?: "")
 			      + (pb->call_sites[i].name
@@ -298,11 +298,11 @@ profile_stats_dump (void)
 			     / pb->profiled_time));
 	}
 
-      s_printf ("profiled time: %lld ms (%d%%), calls: %lld\n",
+      s_printf ("profiled time: %"PRId64" ms (%d%%), calls: %"PRId64"\n",
 		pb->profiled_time / 1000,
 		(int) ((100 * pb->profiled_time) / (n - pb->epoch)),
 		pb->calls);
-      s_printf ("total time: %lld ms\n", (n - pb->epoch) / 1000);
+      s_printf ("total time: %"PRId64" ms\n", (n - pb->epoch) / 1000);
     }
 }
 

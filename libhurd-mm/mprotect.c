@@ -34,7 +34,7 @@ mprotect (void *addr, size_t length, int prot)
   uintptr_t start = (uintptr_t) addr;
   uintptr_t end = start + length - 1;
 
-  debug (5, "(%p, %x (%p),%s%s)", addr, length, (void *) end,
+  debug (5, "(%p, %"PRIxPTR" (%p),%s%s)", addr, length, (void *) end,
 	 prot == 0 ? " PROT_NONE" : (prot & PROT_READ ? " PROT_READ" : ""),
 	 prot & PROT_WRITE ? " PROT_WRITE" : "");
 
@@ -72,7 +72,7 @@ mprotect (void *addr, size_t length, int prot)
 	uintptr_t map_start = map->region.start;
 	uintptr_t map_end = map_start + map->region.length - 1;
 
-	debug (5, "(%x-%x): considering %x-%x",
+	debug (5, "(%"PRIxPTR"-%"PRIxPTR"): considering %"PRIxPTR"-%"PRIxPTR,
 	       start, end, map_start, map_end);
 
 	if (map_start > end || map_end < start)
@@ -85,7 +85,8 @@ mprotect (void *addr, size_t length, int prot)
 	if (map_start < start)
 	  /* We need to split.  */
 	  {
-	    debug (5, "(%x-%x): splitting %x-%x at offset %x",
+	    debug (5, "(%"PRIxPTR"-%"PRIxPTR"): splitting "
+		   "%"PRIxPTR"-%"PRIxPTR" at offset %"PRIxPTR,
 		   start, end, map_start, map_end, start - map_start);
 
 	    struct map *second = map_split (map, start - map_start);
@@ -93,7 +94,8 @@ mprotect (void *addr, size_t length, int prot)
 	      map = second;
 	    else
 	      {
-		panic ("munmap (%x-%x) but cannot split map at %x-%x",
+		panic ("munmap (%"PRIxPTR"-%"PRIxPTR") but cannot "
+		       "split map at %"PRIxPTR"-%"PRIxPTR,
 		       start, end, map_start, map_end);
 	      }
 
@@ -103,13 +105,15 @@ mprotect (void *addr, size_t length, int prot)
 	if (map_end > end)
 	  /* We need to split.  */
 	  {
-	    debug (5, "(%x-%x): splitting %x-%x at offset %x",
+	    debug (5, "(%"PRIxPTR"-%"PRIxPTR"): splitting "
+		   "%"PRIxPTR"-%"PRIxPTR" at offset %"PRIxPTR,
 		   start, end, map_start, map_end, end - map_start + 1);
 		
 	    struct map *second = map_split (map, end - map_start + 1);
 	    if (! second)
 	      {
-		panic ("munmap (%x-%x) but cannot split map at %x-%x",
+		panic ("munmap (%"PRIxPTR"-%"PRIxPTR") but cannot split "
+		       "map at %"PRIxPTR"-%"PRIxPTR,
 		       start, end, map_start, map_end);
 	      }
 
@@ -147,10 +151,10 @@ mprotect (void *addr, size_t length, int prot)
 		       {
 			 bool ret;
 			 ret = vg_cap_copy_x (meta_data_activity,
-					   VG_ADDR_VOID, slot, addr,
-					   VG_ADDR_VOID, *slot, addr,
-					   VG_CAP_COPY_WEAKEN,
-					   VG_CAP_PROPERTIES_VOID);
+					      VG_ADDR_VOID, slot, addr,
+					      VG_ADDR_VOID, *slot, addr,
+					      VG_CAP_COPY_WEAKEN,
+					      VG_CAP_PROPERTIES_VOID);
 			 assert (ret);
 		       }
 		   }));

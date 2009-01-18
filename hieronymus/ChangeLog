@@ -1,3 +1,7 @@
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
+	* hieronymus.c (main): Use correct printf format specifiers.
+
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
 	* hieronymus.c (main): Use uint64_t, not l4_uint64_t.

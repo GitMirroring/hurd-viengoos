@@ -307,7 +307,7 @@ extern void memory_object_destroy (struct activity *activity,
     struct object_desc *desc__ = (desc_);				\
     /* There is only one legal area for descriptors.  */		\
     assertx ((uintptr_t) object_descs <= (uintptr_t) (desc__),		\
-	     "%x > %x",							\
+	     "%"PRIxPTR" > %"PRIxPTR,					\
 	     (uintptr_t) object_descs, (uintptr_t) (desc__));		\
     assert ((uintptr_t) (desc__)					\
 	    <= (uintptr_t) &object_descs[(last_frame - first_frame)	\

@@ -411,7 +411,7 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 	  }
 
 	default:
-	  panic ("Unknown message id: %d", label);
+	  panic ("Unknown message id: %"PRIdPTR, label);
 	}
     }
 
@@ -467,7 +467,7 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
   struct hurd_message_buffer *mb
     = (struct hurd_message_buffer *) (uintptr_t) utcb->vg.messenger_id;
 
-  debug (5, "Got message %llx (utcb: %p)", utcb->vg.messenger_id, utcb);
+  debug (5, "Got message %"PRIx64" (utcb: %p)", utcb->vg.messenger_id, utcb);
 
   assert (mb->magic == HURD_MESSAGE_BUFFER_MAGIC);
 
@@ -532,7 +532,8 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
 	    if (err)
 	      panic ("Failed to unmarshal exception: %d", err);
 
-	    debug (4, "Fault at " VG_ADDR_FMT "(ip: %x, sp: %x).",
+	    debug (4, "Fault at " VG_ADDR_FMT
+		   "(ip: %"PRIxPTR", sp: %"PRIxPTR").",
 		   VG_ADDR_PRINTF (fault), ip, sp);
 
 	    uintptr_t f = (uintptr_t) VG_ADDR_TO_PTR (fault);
@@ -544,7 +545,8 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
 		 the following page.  It is likely a stack fault.
 		 Handle it using the alternate stack.  */
 	      {
-		debug (5, "Stack fault at " VG_ADDR_FMT "(ip: %x, sp: %x).",
+		debug (5, "Stack fault at " VG_ADDR_FMT
+		       "(ip: %"PRIxPTR", sp: %"PRIxPTR").",
 		       VG_ADDR_PRINTF (fault), ip, sp);
 
 		assert (! utcb->alternate_stack_inuse);
@@ -556,14 +558,14 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
 	      }
 
 	    debug (5, "Handling fault at " VG_ADDR_FMT " in normal mode "
-		   "(ip: %x, sp: %x).",
+		   "(ip: %"PRIxPTR", sp: %"PRIxPTR").",
 		   VG_ADDR_PRINTF (fault), ip, sp);
 
 	    break;
 	  }
 
 	default:
-	  panic ("Unknown message id: %d", label);
+	  panic ("Unknown message id: %"PRIdPTR, label);
 	}
 
       /* Unblock the exception handler messenger.  */
@@ -582,7 +584,8 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
     }
   else
     {
-      panic ("Unknown messenger %llx (extant: %p; exception: %p) (label: %d)",
+      panic ("Unknown messenger %"PRIx64
+	     " (extant: %p; exception: %p) (label: %"PRIdPTR")",
 	     utcb->vg.messenger_id,
 	     utcb->extant_message, utcb->exception_buffer,
 	     vg_message_word (mb->reply, 0));
@@ -679,7 +682,7 @@ hurd_activation_handler_init_early (void)
   if (err)
     panic ("Failed to send IPC: %d", err);
   if (utcb->vg.inline_words[0])
-    panic ("Failed to install utcb page: %d", utcb->vg.inline_words[0]);
+    panic ("Failed to install utcb page: %"PRIdPTR, utcb->vg.inline_words[0]);
 }
 
 void

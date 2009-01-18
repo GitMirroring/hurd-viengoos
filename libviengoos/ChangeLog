@@ -1,3 +1,20 @@
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
+	* viengoos/addr.h: Include <inttypes.h>.
+	(VG_ADDR_FMT): Use correct printf format specifiers.
+	(VG_ADDR_VOID): Use the correct constant suffix.
+	(vg_addr_prefix): Likewise.
+	(vg_addr_chop): Likewise.
+	(vg_addr_extract): Likewise.
+	(vg_addr_extend): Do both of the above.
+	* viengoos/cap.h: Include <inttypes.h>.
+	(VG_OID_FMT): Use correct printf format specifiers.
+	(VG_CAP_FMT): Likewise.
+	(vg_cap_copy_x): Likewise.
+	* viengoos/thread.h: Include <inttypes.h>.
+	(vg_niltid): Use the correct constant suffix.
+	(VG_THREAD_ID_FMT): Use correct printf format specifiers.
+
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
 	* viengoos/thread.h (VG_READ): Define.

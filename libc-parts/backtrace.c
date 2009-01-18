@@ -141,12 +141,12 @@ backtrace_print (void)
   int count = backtrace (bt, sizeof (bt) / sizeof (bt[0]));
 
 #ifdef USE_L4
-  s_printf ("Backtrace for %x: ", l4_myself ());
+  s_printf ("Backtrace for %"VG_THREAD_ID_FMT": ", l4_myself ());
 #else
 # ifndef RM_INTERN
-  s_printf ("Backtrace for %x: ", hurd_myself ());
+  s_printf ("Backtrace for "VG_THREAD_ID_FMT": ", hurd_myself ());
 # else
-#  warning Don't know how to get tid.
+#  warning Do not know how to get tid.
   s_printf ("Backtrace: ");
 # endif
 #endif

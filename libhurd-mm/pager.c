@@ -35,7 +35,7 @@ pager_init (struct pager *pager)
   assert (pager->length);
   assert ((pager->length & (PAGESIZE - 1)) == 0);
 
-  debug (3, "Creating pager with size %x (%d pages)",
+  debug (3, "Creating pager with size %"PRIxPTR" (%"PRIdPTR" pages)",
 	 pager->length, pager->length / PAGESIZE);
 
   pager->maps = 0;

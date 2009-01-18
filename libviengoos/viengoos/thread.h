@@ -26,9 +26,10 @@ typedef l4_thread_id_t vg_thread_id_t;
 #  define VG_THREAD_ID_FMT "%x"
 # else
 #  include <stdint.h>
+#  include <inttypes.h>
 typedef uint64_t vg_thread_id_t;
-#  define vg_niltid -1
-#  define VG_THREAD_ID_FMT "%llx"
+#  define vg_niltid (UINT64_C (-1))
+#  define VG_THREAD_ID_FMT "%"PRIx64
 # endif
 
 #endif /* !__have_vg_thread_id_t */

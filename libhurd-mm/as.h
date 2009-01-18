@@ -26,6 +26,7 @@
 #include <viengoos/cap.h>
 #include <hurd/thread.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /* The address space allocator keeps track of which addresses are
    allocated and which are available.  The allocator supports the
@@ -39,7 +40,7 @@
    accessible to data instructions.  On success returns the address of
    the first subtree.  Otherwise, returns VG_ADDR_VOID.  */
 extern vg_addr_t as_alloc (int width, uint64_t count,
-			bool data_mappable);
+			   bool data_mappable);
 
 /* Like as_alloc but may be called before as_init is called.  Address
    is returned in the descriptor's object field.  The caller must fill
@@ -195,6 +196,7 @@ extern struct vg_cap shadow_root;
 #else
 #include <hurd/trace.h>
 
+#include <inttypes.h>
 #define AS_CHECK_SHADOW(__acs_root_addr, __acs_addr, __acs_cap,		\
 			__acs_code)					\
   do									\
@@ -227,18 +229,21 @@ extern struct vg_cap shadow_root;
       if (die)								\
 	{								\
 	  debug (0,							\
-		 VG_ADDR_FMT "@" VG_ADDR_FMT ": err: %d; type: %s =? %s; "	\
-		 "guard: %lld/%d =? %lld/%d; subpage: %d/%d =? %d/%d; "	\
+		 VG_ADDR_FMT "@" VG_ADDR_FMT ": err: %d; type: %s =? %s; " \
+		 "guard: %"PRIx64"/%d =? %"PRIx64"/%d; "		\
+		 "subpage: %d/%d =? %d/%d; "				\
 		 "priority: %d =? %d; discardable: %d =? %d",		\
-		 VG_ADDR_PRINTF ((__acs_root_addr)), VG_ADDR_PRINTF ((__acs_addr)), \
+		 VG_ADDR_PRINTF ((__acs_root_addr)),			\
+		 VG_ADDR_PRINTF ((__acs_addr)),				\
 		 __acs_err,						\
-		 vg_cap_type_string ((__acs_cap)->type),			\
-		 vg_cap_type_string (__acs_type),				\
-		 VG_CAP_GUARD ((__acs_cap)), VG_CAP_GUARD_BITS ((__acs_cap)),	\
+		 vg_cap_type_string ((__acs_cap)->type),		\
+		 vg_cap_type_string (__acs_type),			\
+		 VG_CAP_GUARD ((__acs_cap)), VG_CAP_GUARD_BITS ((__acs_cap)), \
 		 VG_CAP_ADDR_TRANS_GUARD (__acs_p.addr_trans),		\
 		 VG_CAP_ADDR_TRANS_GUARD_BITS (__acs_p.addr_trans),	\
-		 VG_CAP_SUBPAGE ((__acs_cap)), VG_CAP_SUBPAGES_LOG2 ((__acs_cap)), \
-		 VG_CAP_ADDR_TRANS_SUBPAGE (__acs_p.addr_trans),		\
+		 VG_CAP_SUBPAGE ((__acs_cap)),				\
+		 VG_CAP_SUBPAGES_LOG2 ((__acs_cap)),			\
+		 VG_CAP_ADDR_TRANS_SUBPAGE (__acs_p.addr_trans),	\
 		 VG_CAP_ADDR_TRANS_SUBPAGES_LOG2 (__acs_p.addr_trans),	\
 		 (__acs_cap)->priority, __acs_p.policy.priority,	\
 		 !!(__acs_cap)->discardable, !!__acs_p.policy.discardable); \
@@ -294,10 +299,10 @@ extern struct as_allocate_pt_ret as_allocate_page_table (vg_addr_t addr);
    Must be called with a write lock on AS_LOCK.  Must be called with
    8kb of stack that will not fault.  */
 struct vg_cap *as_build (vg_activity_t activity,
-		      vg_addr_t as_root_addr, struct vg_cap *as_root_cap,
-		      vg_addr_t addr,
-		      as_allocate_page_table_t allocate_page_table,
-		      bool may_overwrite);
+			 vg_addr_t as_root_addr, struct vg_cap *as_root_cap,
+			 vg_addr_t addr,
+			 as_allocate_page_table_t allocate_page_table,
+			 bool may_overwrite);
 
 /* PT designates a cappage or a folio.  The cappage or folio is at
    address PT_ADDR.  Index the object designed by PTE returning the
@@ -306,18 +311,19 @@ struct vg_cap *as_build (vg_activity_t activity,
    capability in *FAKE_SLOT and return FAKE_SLOT.  Return NULL on
    failure.  */
 typedef struct vg_cap *(*as_object_index_t) (vg_activity_t activity,
-					  struct vg_cap *pt,
-					  vg_addr_t pt_addr, int idx,
-					  struct vg_cap *fake_slot);
+					     struct vg_cap *pt,
+					     vg_addr_t pt_addr, int idx,
+					     struct vg_cap *fake_slot);
 
 /* Like as_buildup, but using a custom shadow page table
    implementation.  */
 struct vg_cap *as_build_custom (vg_activity_t activity,
-			     vg_addr_t as_root_addr, struct vg_cap *as_root_cap,
-			     vg_addr_t addr,
-			     as_allocate_page_table_t allocate_page_table,
-			     as_object_index_t object_index,
-			     bool may_overwrite);
+				vg_addr_t as_root_addr,
+				struct vg_cap *as_root_cap,
+				vg_addr_t addr,
+				as_allocate_page_table_t allocate_page_table,
+				as_object_index_t object_index,
+				bool may_overwrite);
 
 /* Ensure that the slot designated by VG_ADDR in the address space rooted
    at AS_ROOT_ADDR (which is shadowed by AS_ROOT_CAP) is accessible by
@@ -332,9 +338,9 @@ struct vg_cap *as_build_custom (vg_activity_t activity,
 		       __asef_code)					\
   do									\
     {									\
-      vg_activity_t __asef_activity = (__asef_activity_);			\
+      vg_activity_t __asef_activity = (__asef_activity_);		\
       vg_addr_t __asef_as_root_addr = (__asef_as_root_addr_);		\
-      struct vg_cap *__asef_as_root_cap = (__asef_as_root_cap_);		\
+      struct vg_cap *__asef_as_root_cap = (__asef_as_root_cap_);	\
       vg_addr_t __asef_addr = (__asef_addr_);				\
       as_allocate_page_table_t __asef_allocate_page_table		\
 	= (__asef_allocate_page_table_);				\
@@ -342,11 +348,11 @@ struct vg_cap *as_build_custom (vg_activity_t activity,
       as_lock ();							\
 									\
       struct vg_cap *slot = as_build (__asef_activity,			\
-				   __asef_as_root_addr,			\
-				   __asef_as_root_cap,			\
-				   __asef_addr,				\
-				   __asef_allocate_page_table,		\
-				   true);				\
+				      __asef_as_root_addr,		\
+				      __asef_as_root_cap,		\
+				      __asef_addr,			\
+				      __asef_allocate_page_table,	\
+				      true);				\
       assert (slot);							\
       									\
       { (__asef_code); }						\
@@ -364,10 +370,10 @@ struct vg_cap *as_build_custom (vg_activity_t activity,
     {									\
       assert (as_init_done);						\
 									\
-      vg_addr_t __ase_as_addr = (__ase_as_addr_);				\
+      vg_addr_t __ase_as_addr = (__ase_as_addr_);			\
 									\
       as_ensure_full (meta_data_activity,				\
-		      VG_ADDR_VOID, &shadow_root,				\
+		      VG_ADDR_VOID, &shadow_root,			\
 		      __ase_as_addr,					\
 		      as_allocate_page_table,				\
 		      (__ase_code));					\
@@ -375,10 +381,10 @@ struct vg_cap *as_build_custom (vg_activity_t activity,
   while (0)
 
 /* Like as_ensure_use, however, does not execute any code.  */
-#define as_ensure(__ae_addr)				\
-  as_ensure_full (meta_data_activity,			\
+#define as_ensure(__ae_addr)					\
+  as_ensure_full (meta_data_activity,				\
 		  VG_ADDR_VOID, &shadow_root, __ae_addr,	\
-		  as_allocate_page_table,		\
+		  as_allocate_page_table,			\
 		  ({;}))
 #endif
 
@@ -396,7 +402,8 @@ struct vg_cap *as_build_custom (vg_activity_t activity,
    accompanying shadow page tables.  See as_build for details.  */
 static inline void
 as_insert_full (vg_activity_t activity,
-		vg_addr_t target_as_root_addr, struct vg_cap *target_as_root_cap,
+		vg_addr_t target_as_root_addr,
+		struct vg_cap *target_as_root_cap,
 		vg_addr_t target_addr,
 		vg_addr_t source_as_root_addr, 
 		vg_addr_t source_addr, struct vg_cap source_cap,

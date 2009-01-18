@@ -23,6 +23,8 @@
 #include <viengoos/misc.h>
 
 #include <pthread.h>
+#include <stdint.h>
+#include <inttypes.h>
 #include <viengoos/folio.h>
 #include <viengoos/cap.h>
 #include <hurd/btree.h>
@@ -173,7 +175,7 @@ free_space_split (struct free_space *f, uint64_t start, uint64_t end)
 
       struct free_space *f = hurd_btree_free_space_insert (&free_spaces, new);
       if (f)
-	debug (1, "%llx-%llx overlaps with %llx-%llx",
+	debug (1, "%"PRIx64"-%"PRIx64" overlaps with %"PRIx64"-%"PRIx64,
 	       start, end, f->region.start, f->region.end);
       assert (! f);
     }
@@ -288,7 +290,8 @@ as_free (vg_addr_t addr, uint64_t count)
       free_space_desc_free (space);
 
       assertx (f->region.end + 1 == start || end + 1 == f->region.start,
-	       "Freeing %llx-%llx, but overlaps with free region %llx-%llx! ",
+	       "Freeing %"PRIx64"-%"PRIx64", but overlaps with free "
+	       "region %"PRIx64"-%"PRIx64,
 	       f->region.start, f->region.end + 1, start, end + 1);
 
       struct free_space *prev;
@@ -724,7 +727,7 @@ as_alloced_dump (const char *prefix)
   for (free_space = hurd_btree_free_space_first (&free_spaces);
        free_space;
        free_space = hurd_btree_free_space_next (free_space))
-    s_printf ("%s%s%llx-%llx\n",
+    s_printf ("%s%s%"PRIx64"-%"PRIx64"\n",
 	      prefix ?: "", prefix ? ": " : "",
 	      free_space->region.start, free_space->region.end);
 

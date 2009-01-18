@@ -1,3 +1,14 @@
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
+	* activity-distribution.c: Include <stdint.h> and <inttypes.h>.
+	(main): Use correct printf format specifiers.
+	* cache.c: Include <stdint.h> and <inttypes.h>.
+	(helper): Use correct printf format specifiers.
+	(helper_fork): Likewise.
+	(object_read): Likewise.
+	(object_fill): Likewise.
+	(main): Likewise.
+
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
 	* activity-distribution.c (main): Use vg_thread_id_t and

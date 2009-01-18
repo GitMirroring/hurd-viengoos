@@ -29,6 +29,7 @@
 #include <hurd/error.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <inttypes.h>
 
 /* Capabilities.
 
@@ -253,7 +254,7 @@ struct vg_cap_properties
 /* An OID corresponds to a page on a volume.  Only the least 54 bits
    are significant.  */
 typedef uint64_t vg_oid_t;
-#define VG_OID_FMT "0x%llx"
+#define VG_OID_FMT "%"PRIx64
 #define VG_OID_PRINTF(__op_oid) ((vg_oid_t) (__op_oid))
 #endif
 
@@ -326,13 +327,14 @@ struct vg_cap
 /* Convenience macros for printing capabilities.  */
 
 #ifdef RM_INTERN
-#define VG_CAP_FMT "{ " VG_OID_FMT ".%d:%s %llx/%d; %d/%d }"
+#define VG_CAP_FMT "{ " VG_OID_FMT ".%d:%s %"PRIx64"/%d; %d/%d }"
 #define VG_CAP_PRINTF(vg_cap) \
-  VG_OID_PRINTF ((vg_cap)->oid), (vg_cap)->version, vg_cap_type_string ((vg_cap)->type), \
+  VG_OID_PRINTF ((vg_cap)->oid), (vg_cap)->version,	 \
+  vg_cap_type_string ((vg_cap)->type),			 \
   VG_CAP_GUARD ((vg_cap)), VG_CAP_GUARD_BITS ((vg_cap)), \
   VG_CAP_SUBPAGE ((vg_cap)), VG_CAP_SUBPAGES ((vg_cap))
 #else
-#define VG_CAP_FMT "{ %s %llx/%d; %d/%d }"
+#define VG_CAP_FMT "{ %s %"PRIx64"/%d; %d/%d }"
 #define VG_CAP_PRINTF(vg_cap) \
   vg_cap_type_string ((vg_cap)->type), \
   VG_CAP_GUARD ((vg_cap)), VG_CAP_GUARD_BITS ((vg_cap)), \
@@ -672,7 +674,7 @@ vg_cap_copy_x (vg_activity_t activity,
       || gbits != VG_CAP_GUARD_BITS (target))
     {
       debug (5, "Guard changed invalidating translation "
-	     "0x%x/%d -> %llx/%d",
+	     "0x%x/%d -> %"PRIx64"/%d",
 	     guard, gbits, VG_CAP_GUARD (target), VG_CAP_GUARD_BITS (target));
       changes_translation = true;
     }

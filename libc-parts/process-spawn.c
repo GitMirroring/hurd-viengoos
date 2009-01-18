@@ -23,6 +23,8 @@
 #include <viengoos/misc.h>
 #include <hurd/as.h>
 #include <loader.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 #include <string.h>
 
@@ -327,8 +329,9 @@ process_spawn (vg_addr_t activity,
 
   struct as_allocate_pt_ret allocate_object (enum vg_cap_type type, vg_addr_t addr)
     {
-      debug (5, "(%s, 0x%llx/%d)",
-	     vg_cap_type_string (type), vg_addr_prefix (addr), vg_addr_depth (addr));
+      debug (5, "(%s, %"PRIx64"/%d)",
+	     vg_cap_type_string (type),
+	     vg_addr_prefix (addr), vg_addr_depth (addr));
 
       assert (type != vg_cap_void);
       assert (type != vg_cap_folio);
@@ -567,7 +570,7 @@ process_spawn (vg_addr_t activity,
     {
       assert ((ptr & (PAGESIZE - 1)) == 0);
 
-      debug (5, "%x (ro:%d)", ptr, ro);
+      debug (5, "%"PRIxPTR" (ro:%d)", ptr, ro);
 
       vg_addr_t addr = vg_addr_chop (VG_PTR_TO_ADDR (ptr), PAGESIZE_LOG2);
 
@@ -602,7 +605,7 @@ process_spawn (vg_addr_t activity,
       assert (! had_value);
 #endif
 
-      debug (5, "0x%x -> %p", ptr, local);
+      debug (5, "%"PRIxPTR" -> %p", ptr, local);
 
       return local;
     }
@@ -611,7 +614,7 @@ process_spawn (vg_addr_t activity,
     {
       void *local;
 
-      debug (5, "%x", ptr);
+      debug (5, "%"PRIxPTR, ptr);
 
       assert ((ptr & (PAGESIZE - 1)) == 0);
 
@@ -625,7 +628,7 @@ process_spawn (vg_addr_t activity,
       local = hurd_ihash_find (&map, ptr);
 #endif
 
-      debug (5, "0x%x -> %p", ptr, local);
+      debug (5, "%"PRIxPTR " -> %p", ptr, local);
       return local;
     }
 
@@ -743,7 +746,7 @@ process_spawn (vg_addr_t activity,
 
   do_debug (5)
     AS_DUMP;
-  debug (3, "Initial IP: %x", ip);
+  debug (3, "Initial IP: %"PRIxPTR , ip);
 
 #ifdef RM_INTERN
   thread->aspace = *as_root_cap;

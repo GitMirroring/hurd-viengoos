@@ -1,5 +1,5 @@
 /* cache.c - A cache manager benchmark.
-   Copyright (C) 2008 Free Software Foundation, Inc.
+   Copyright (C) 2008, 2009 Free Software Foundation, Inc.
    Written by Neal H. Walfield <neal@gnu.org>.
 
    This file is part of the GNU Hurd.
@@ -134,6 +134,8 @@ static int level;
 #include <malloc.h>
 #include <pthread.h>
 #include <profile.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 #include "zipf.h"
 
@@ -315,7 +317,8 @@ helper (void *arg)
 
 	  remaining -= size;
 
-	  debug (0, "%lld.%lld seconds since last alloc.  Hog now allocating %d kb (so far: %d kb; %d kb remaining)",
+	  debug (0, "%"PRId64".%"PRId64" seconds since last alloc.  "
+		 "Hog now allocating %d kb (so far: %d kb; %d kb remaining)",
 		 delta / 1000 / 1000, (delta / 1000 / 100) % 10,
 		 size / 1024, hog_alloced / 1024, remaining / 1024);
 
@@ -397,7 +400,8 @@ helper_fork (void)
     panic ("Failed to allocate main activity");
 
   struct vg_object_name name;
-  snprintf (&name.name[0], sizeof (name.name), "main.%x", hurd_myself ());
+  snprintf (&name.name[0],
+	    sizeof (name.name), "main." VG_THREAD_ID_FMT, hurd_myself ());
   vg_object_name (VG_ADDR_VOID, main_activity, name);
 
   hog_activity = storage_alloc (VG_ADDR_VOID,
@@ -406,7 +410,8 @@ helper_fork (void)
   if (VG_ADDR_IS_VOID (hog_activity))
     panic ("Failed to allocate hog activity");
 
-  snprintf (&name.name[0], sizeof (name.name), "hog.%x", hurd_myself ());
+  snprintf (&name.name[0],
+	    sizeof (name.name), "hog." VG_THREAD_ID_FMT, hurd_myself ());
   vg_object_name (VG_ADDR_VOID, hog_activity, name);
 
   /* We give the main thread and the hog the same priority and
@@ -623,7 +628,7 @@ object_read (struct obj *object, int id)
 
   profile_region_end ();
 
-  debug (5, "Reading object %d: %lld ms", id, (now () - start) / 1000);
+  debug (5, "Reading object %d: %"PRId64" ms", id, (now () - start) / 1000);
 }
 
 #if USE_DISCARDABLE
@@ -641,11 +646,11 @@ object_fill (struct anonymous_pager *anon,
   hits --;
   misses ++;
 
-  int id = (int) anon->cookie;
+  uintptr_t id = (uintptr_t) anon->cookie;
 
   if (id <= 0 || id > OBJECTS)
     {
-      s_printf ("id %d out of range!\n", id);
+      s_printf ("id %"PRIdPTR" out of range!\n", id);
       abort ();
     }
 
@@ -1047,7 +1052,7 @@ main (int argc, char *argv[])
 
   done = now ();
 
-  printf ("# Total time: %lld.%.02lld seconds\n",
+  printf ("# Total time: %"PRId64"%.02"PRId64" seconds\n",
 	  ((done - epoch) / 1000000),
 	  ((done - epoch) / 10000) % 100);
 
@@ -1083,7 +1088,7 @@ main (int argc, char *argv[])
     int i;
     for (i = 0; i < stat_count; i ++)
       {
-	s_printf ("%lld.%lld\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+	s_printf ("%"PRId64".%"PRId64"\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 		  stats[i].time / 1000000, (stats[i].time / 100000) % 10,
 		  stats[i].period,
 		  stats[i].alloced[0], stats[i].available[0], 

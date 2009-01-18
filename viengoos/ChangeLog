@@ -1,3 +1,8 @@
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
+	* object.h (object_desc_to_object): Use correct printf format
+	specifiers.
+
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
 	* cap.h: Don't include <l4.h>.

@@ -125,7 +125,8 @@ map_install (struct map *map)
   assert ((map->access & ~MAP_ACCESS_ALL) == 0);
 
 
-  debug (5, "Installing %c%c map at %x+%x(%x) referencing %p starting at %x",
+  debug (5, "Installing %c%c map at %"PRIxPTR"+%"PRIxPTR"(%"PRIxPTR") "
+	 "referencing %p starting at %"PRIxPTR,
 	 map->access & MAP_ACCESS_READ ? 'r' : '~',
 	 map->access & MAP_ACCESS_WRITE ? 'w' : '~',
 	 map->region.start, map->region.start + map->region.length,
@@ -137,8 +138,8 @@ map_install (struct map *map)
   struct map *conflict = hurd_btree_map_insert (&maps, map);
   if (conflict)
     {
-      debug (0, "Can't install map at %x+%d; conflicts "
-	     "with map at %x+%d",
+      debug (0, "Can't install map at %"PRIxPTR"+%"PRIdPTR"; conflicts "
+	     "with map at %"PRIxPTR"+%"PRIdPTR,
 	     map->region.start, map->region.length,
 	     conflict->region.start, conflict->region.length);
       return false;
@@ -229,7 +230,7 @@ map_split (struct map *map, uintptr_t offset)
 {
   assert (! ss_mutex_trylock (&maps_lock));
 
-  debug (5, "splitting %x+%x at %x", 
+  debug (5, "splitting %"PRIxPTR"+%"PRIxPTR" at %"PRIxPTR, 
 	 map->region.start, map->region.length, offset);
 
   if (offset <= 0 || offset >= map->region.length)
@@ -255,7 +256,7 @@ map_split (struct map *map, uintptr_t offset)
      the tree.  */
   map->region.length = offset;
 
-  debug (5, "%x+%x, %x+%x",
+  debug (5, "%"PRIxPTR"+%"PRIxPTR", %"PRIxPTR"+%"PRIxPTR,
 	 map->region.start, map->region.length,
 	 second->region.start, second->region.length);
 

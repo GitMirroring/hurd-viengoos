@@ -324,7 +324,7 @@ main (int argc, char *argv[])
 
       if (started < module_count)
 	{
-	  debug (0, "Waiting %llu seconds before starting %s",
+	  debug (0, "Waiting %"PRIu64" seconds before starting %s",
 		 (deadline - (start - epoch)) / 1000000,
 		 next);
 #ifdef USE_L4
@@ -365,7 +365,7 @@ main (int argc, char *argv[])
       void *status;
       pthread_join (gather_stats_tid, &status);
 
-      printf ("Total time: %lld.%lld\n",
+      printf ("Total time: %"PRId64".%"PRId64"\n",
 	      (n - epoch) / 1000000,
 	      ((n - epoch) / 100000) % 10);
 
@@ -374,7 +374,7 @@ main (int argc, char *argv[])
 	  int j;
 
 	  struct stat *stat = &stats[i * module_count];
-	  printf ("%lld.%lld",
+	  printf ("%"PRId64".%"PRId64,
 		  stat->time / 1000000,
 		  (stat->time / 100000) % 10);
 		  

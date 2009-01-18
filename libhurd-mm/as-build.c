@@ -20,6 +20,8 @@
 
 #include <stddef.h>
 #include <assert.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 #include <viengoos/cap.h>
 #include <hurd/stddef.h>
@@ -265,8 +267,8 @@ ID (as_build) (vg_activity_t activity,
 	   below.  */
 	{
 	  remaining -= pte_gbits;
-	  DEBUG (5, "Matched guard %lld/%d, remaining: %d",
-		 pte_guard, pte_gbits, remaining);
+	  DEBUG (5, "Matched guard %"PRIx64"/%d, remaining: %d",
+		 (uint64_t) pte_guard, pte_gbits, remaining);
 
 	  /* If REMAINING is 0, we should have executed the preceding
 	     if clause.  */

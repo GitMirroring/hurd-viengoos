@@ -26,6 +26,7 @@
 #include <hurd/mutex.h>
 #include <hurd/as.h>
 #include <stdint.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <assert.h>
 
@@ -48,7 +49,7 @@ struct region
   uintptr_t length;
 };
 
-#define REGION_FMT "%x-%x(%x)"
+#define REGION_FMT "%"PRIxPTR"-%"PRIxPTR"(%"PRIxPTR")"
 #define REGION_PRINTF(region) \
   (region).start, ((region).start + (region).length - 1), (region).length
 
@@ -119,7 +120,7 @@ struct map
   map_destroy_t destroy;
 };
 
-#define MAP_FMT REGION_FMT " @ %p+%x (%s%s)"
+#define MAP_FMT REGION_FMT " @ %p+%"PRIxPTR" (%s%s)"
 #define MAP_PRINTF(map)						\
   REGION_PRINTF ((map)->region),				\
     (map)->pager, (map)->offset,				\
@@ -204,7 +205,7 @@ map_find (struct region region)
   struct map *map = hurd_btree_map_find (&maps, &region);
   if (! map)
     {
-      debug (5, "No map covers %x-%x",
+      debug (5, "No map covers %"PRIxPTR"-%"PRIxPTR,
 	     region.start, region.start + region.length - 1);
       return NULL;
     }

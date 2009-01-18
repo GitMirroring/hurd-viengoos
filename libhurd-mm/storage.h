@@ -73,7 +73,7 @@ extern struct storage storage_alloc (vg_addr_t activity,
     __sa_storage = storage_alloc (__sa_activity, __sa_type,		\
 				  __sa_expectancy, __sa_policy,		\
 				  __sa_addr);				\
-    debug (5, "storage_alloc (%s, " VG_ADDR_FMT ") -> " VG_ADDR_FMT,		\
+    debug (5, "storage_alloc (%s, " VG_ADDR_FMT ") -> " VG_ADDR_FMT,	\
 	   vg_cap_type_string (__sa_type), VG_ADDR_PRINTF (__sa_addr),	\
 	   VG_ADDR_PRINTF (__sa_storage.addr));				\
     __sa_storage;							\

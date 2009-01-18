@@ -1,5 +1,14 @@
 2009-01-18  Neal H. Walfield  <neal@gnu.org>
 
+	* backtrace.c (backtrace_print): Use correct printf format
+	specifiers.
+	* panic.c (panic_): Likewise.
+	* profile.c (profile_stats_dump): Likewise.
+	* process-spawn.c: Include <stdint.h> and <inttypes.h>.
+	(process_spawn): Use correct printf format specifiers.
+
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
 	* inttypes.h: New file.
 
 2009-01-17  Neal H. Walfield  <neal@gnu.org>

@@ -323,7 +323,7 @@ main (int argc, char *argv[])
       do_debug (4)
 	as_dump ("thread");
 
-      debug (4, "I'm running (%x)!", hurd_myself ());
+      debug (4, "I'm running ("VG_THREAD_ID_FMT")!", hurd_myself ());
 
       done = 1;
       do
@@ -382,7 +382,7 @@ main (int argc, char *argv[])
     {
       uintptr_t i = (uintptr_t) arg;
 
-      debug (5, "%d (%x) started", (int) i, hurd_myself ());
+      debug (5, "%d ("VG_THREAD_ID_FMT") started", (int) i, hurd_myself ());
 
       int c;
       for (c = 0; c < FACTOR; c ++)
@@ -897,7 +897,8 @@ main (int argc, char *argv[])
       uintptr_t ret = 0;
       error_t err;
       err = vg_object_reply_on_destruction (VG_ADDR_VOID, storage.addr, &ret);
-      debug (5, "object_reply_on_destruction: err: %d, ret: %d", err, ret);
+      debug (5, "object_reply_on_destruction: err: %d, ret: %"PRIdPTR,
+	     err, ret);
       assert (err == 0);
       assert (ret == 10);
       return 0;

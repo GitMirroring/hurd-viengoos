@@ -98,7 +98,7 @@ munmap (void *addr, size_t length)
   uintptr_t start = (uintptr_t) addr;
   uintptr_t end = start + length - 1;
 
-  debug (5, "(%p, %x (%p))", addr, length, (void *) end);
+  debug (5, "(%p, %"PRIxPTR" (%p))", addr, (uintptr_t) length, (void *) end);
 
   struct region region = { (uintptr_t) addr, length };
 
@@ -141,7 +141,7 @@ munmap (void *addr, size_t length)
 	uintptr_t map_start = map->region.start;
 	uintptr_t map_end = map_start + map->region.length - 1;
 
-	debug (5, "(%x-%x): considering %x-%x",
+	debug (5, "(%"PRIxPTR"-%"PRIxPTR"): considering %"PRIxPTR"-%"PRIxPTR"",
 	       start, end, map_start, map_end);
 
 	if (map_start > end || map_end < start)
@@ -151,7 +151,8 @@ munmap (void *addr, size_t length)
 	  /* We only want to unmap the latter part of the region.
 	     Split it and set map to that part.  */
 	  {
-	    debug (5, "(%x-%x): splitting %x-%x at offset %x",
+	    debug (5, "(%"PRIxPTR"-%"PRIxPTR"): splitting "
+		   "%"PRIxPTR"-%"PRIxPTR" at offset %"PRIxPTR,
 		   start, end, map_start, map_end, start - map_start);
 
 	    struct map *second = map_split (map, start - map_start);
@@ -159,7 +160,8 @@ munmap (void *addr, size_t length)
 	      map = second;
 	    else
 	      {
-		panic ("munmap (%x-%x) but cannot split map at %x-%x",
+		panic ("munmap (%"PRIxPTR"-%"PRIxPTR") but cannot "
+		       "split map at %"PRIxPTR"-%"PRIxPTR,
 		       start, end, map_start, map_end);
 	      }
 
@@ -170,13 +172,15 @@ munmap (void *addr, size_t length)
 	  /* We only want to unmap the former part of the region.
 	     Split it and set map to that part.  */
 	  {
-	    debug (5, "(%x-%x): splitting %x-%x at offset %x",
+	    debug (5, "(%"PRIxPTR"-%"PRIxPTR"): splitting "
+		   "%"PRIxPTR"-%"PRIxPTR" at offset %"PRIxPTR,
 		   start, end, map_start, map_end, end - map_start + 1);
 
 	    struct map *second = map_split (map, end - map_start + 1);
 	    if (! second)
 	      {
-		panic ("munmap (%x-%x) but cannot split map at %x-%x",
+		panic ("munmap (%"PRIxPTR"-%"PRIxPTR") but cannot split "
+		       "map at %"PRIxPTR"-%"PRIxPTR,
 		       start, end, map_start, map_end);
 	      }
 
@@ -184,7 +188,7 @@ munmap (void *addr, size_t length)
 	  }
 
 	/* Unlink and add to the list.  */
-	debug (5, "(%x-%x): removing %x-%x",
+	debug (5, "(%"PRIxPTR"-%"PRIxPTR"): removing %"PRIxPTR"-%"PRIxPTR,
 	       start, end, map_start, map_end);
 
 	map_disconnect (map);
@@ -204,7 +208,7 @@ munmap (void *addr, size_t length)
 
       uintptr_t map_start = map->region.start;
       uintptr_t map_end = map_start + map->region.length - 1;
-      debug (5, "Detroying pager covering %x-%x (%d pages)",
+      debug (5, "Detroying pager covering %"PRIxPTR"-%"PRIxPTR" (%d pages)",
 	     map_start, map_end,
 	     (int) (map_end - map_start + 1) / PAGESIZE);
 

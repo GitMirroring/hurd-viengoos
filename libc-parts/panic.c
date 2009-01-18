@@ -48,7 +48,8 @@ panic_ (const char *func, int line, const char *fmt, ...)
 # warning Unable to determine thread id for this platform.
 #endif
 
-  s_printf ("%s:%s:%d:%x: error: ", program_name, func, line, tid);
+  s_printf ("%s:%s:%d:"VG_THREAD_ID_FMT": error: ",
+	    program_name, func, line, tid);
   s_vprintf (fmt, ap);
   s_printf ("\n");
   va_end (ap);

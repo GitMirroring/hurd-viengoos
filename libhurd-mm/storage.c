@@ -579,7 +579,8 @@ storage_alloc (vg_addr_t activity,
 	      }
 
 	    if (tries == 5)
-	      debug (0, "Folio at " VG_ADDR_FMT " %d free (locked by %x)",
+	      debug (0, "Folio at " VG_ADDR_FMT " %d free "
+		     "(locked by "VG_THREAD_ID_FMT")",
 		     VG_ADDR_PRINTF (list->folio), list->free,
 		     list->owner);
 
@@ -719,7 +720,7 @@ storage_alloc (vg_addr_t activity,
       int c;
       for (c = 0; c < PAGESIZE / sizeof (int); c ++)
 	assertx (p[c] == 0,
-		 VG_ADDR_FMT "(%p)[%d] = %x",
+		 VG_ADDR_FMT "(%p)[%ld] = %x",
 		 VG_ADDR_PRINTF (storage.addr), p, c * sizeof (int), p[c]);
     }
 #endif
@@ -924,12 +925,9 @@ storage_init (void)
 	{
 	  int idx = vg_addr_extract (odesc->storage, VG_FOLIO_OBJECTS_LOG2);
 
-	  debug (5, "%llx/%d, %d -> %llx/%d (%s)",
-		 vg_addr_prefix (folio),
-		 vg_addr_depth (folio),
-		 idx,
-		 vg_addr_prefix (odesc->storage),
-		 vg_addr_depth (odesc->storage),
+	  debug (5, VG_ADDR_FMT ", %d -> " VG_ADDR_FMT " (%s)",
+		 VG_ADDR_PRINTF (folio), idx,
+		 VG_ADDR_PRINTF (odesc->storage),
 		 vg_cap_type_string (odesc->type));
 
 	  bit_set (sdesc->alloced, sizeof (sdesc->alloced), idx);

@@ -31,7 +31,7 @@
 int
 madvise (void *addr, size_t length, int advice)
 {
-  debug (5, "(%p, %x, %d)", addr, length, advice);
+  debug (5, "(%p, %"PRIxPTR", %d)", addr, length, advice);
 
   if (((uintptr_t) addr & (PAGESIZE - 1)) != 0)
     {
@@ -40,7 +40,7 @@ madvise (void *addr, size_t length, int advice)
     }
   if ((length & (PAGESIZE - 1)) != 0)
     {
-      debug (0, "Length %x not multiple of pagesize.", length);
+      debug (0, "Length %"PRIxPTR" not multiple of pagesize.", length);
       return EINVAL;
     }
 
@@ -70,7 +70,7 @@ madvise (void *addr, size_t length, int advice)
 
   struct region region = { (uintptr_t) addr, length };
 
-  debug (5, "Region: %x-%x",
+  debug (5, "Region: %"PRIxPTR"-%"PRIxPTR,
 	 region.start, region.start + region.length - 1);
 
   maps_lock_lock ();
@@ -83,7 +83,7 @@ madvise (void *addr, size_t length, int advice)
       uintptr_t map_start = map->region.start;
       uintptr_t map_end = map_start + map->region.length - 1;
 
-      debug (5, "(%x-%x): considering %x-%x",
+      debug (5, "(%"PRIxPTR"-%"PRIxPTR"): considering %"PRIxPTR"-%"PRIxPTR,
 	     start, end, map_start, map_end);
 
       /*
@@ -132,7 +132,7 @@ madvise (void *addr, size_t length, int advice)
 	    return 0;
 	}
 
-      debug (5, "Region: %x-%x",
+      debug (5, "Region: %"PRIxPTR"-%"PRIxPTR,
 	     region.start, region.start + region.length - 1);
     }
 

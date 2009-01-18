@@ -25,6 +25,8 @@
 #include <hurd/as.h>
 #include <hurd/stddef.h>
 #include <assert.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 #include "bits.h"
 
@@ -96,7 +98,8 @@ as_lookup_rel_internal (vg_activity_t activity,
   while (remaining > 0)
     {
       if (dump_path)
-	debug (0, "Cap at " VG_ADDR_FMT ": " VG_CAP_FMT " -> " VG_ADDR_FMT " (%d)",
+	debug (0, "Cap at " VG_ADDR_FMT ": "
+	       VG_CAP_FMT " -> " VG_ADDR_FMT " (%"PRIdPTR")",
 	       VG_ADDR_PRINTF (vg_addr_chop (address, remaining)),
 	       VG_CAP_PRINTF (root),
 	       VG_ADDR_PRINTF (vg_addr_chop (address,
@@ -114,10 +117,12 @@ as_lookup_rel_internal (vg_activity_t activity,
 	{
 	  if (type != -1 && ! vg_cap_type_weak_p (type))
 	    {
-	      debug (1, "Read-only cappage at %llx/%d but %s requires "
+	      debug (1, "Read-only cappage at "VG_ADDR_FMT" but %s requires "
 		     "write access",
-		     vg_addr_prefix (vg_addr_chop (address, remaining)),
-		     vg_addr_depth (address) - remaining,
+		     VG_ADDR_PRINTF
+		      (VG_ADDR (vg_addr_prefix (vg_addr_chop (address,
+							      remaining)),
+				vg_addr_depth (address) - remaining)),
 		     vg_cap_type_string (type));
 		     
 	      /* Translating this capability does not provide write
@@ -135,9 +140,10 @@ as_lookup_rel_internal (vg_activity_t activity,
 
 	  if (gdepth > remaining)
 	    {
-	      debug (1, "Translating %llx/%d; not enough bits (%d) to "
-		     "translate %d-bit guard at /%d",
-		     vg_addr_prefix (address), vg_addr_depth (address),
+	      debug (1, "Translating "VG_ADDR_FMT"; not enough bits "
+		     "(%"PRIdPTR") to translate %d-bit guard "
+		     "at /%"PRIdPTR,
+		     VG_ADDR_PRINTF (address),
 		     remaining, gdepth, VG_ADDR_BITS - remaining);
 
 	      DUMP_OR_RET (false);
@@ -147,8 +153,9 @@ as_lookup_rel_internal (vg_activity_t activity,
 	  if (VG_CAP_GUARD (root) != guard)
 	    {
 	      debug (dump_path ? 0 : 5,
-		     "Translating " VG_ADDR_FMT ": guard 0x%llx/%d does "
-		     "not match 0x%llx's bits %d-%d => 0x%x",
+		     "Translating " VG_ADDR_FMT ": guard %"PRIx64"/%d does "
+		     "not match %"PRIx64"'s bits %"PRIdPTR"-%"PRIdPTR
+		     " => %d",
 		     VG_ADDR_PRINTF (address),
 		     VG_CAP_GUARD (root), VG_CAP_GUARD_BITS (root), addr,
 		     remaining - gdepth, remaining - 1, guard);
@@ -158,7 +165,7 @@ as_lookup_rel_internal (vg_activity_t activity,
 	  remaining -= gdepth;
 
 	  if (dump_path)
-	    debug (0, "Translating guard: %d/%d (%d)",
+	    debug (0, "Translating guard: %x/%d (%"PRIdPTR")",
 		   guard, gdepth, remaining);
 	}
 
@@ -178,7 +185,8 @@ as_lookup_rel_internal (vg_activity_t activity,
 	    int bits = VG_CAP_SUBPAGE_SIZE_LOG2 (root);
 	    if (remaining < bits)
 	      {
-		debug (1, "Translating " VG_ADDR_FMT "; not enough bits (%d) "
+		debug (1, "Translating " VG_ADDR_FMT "; "
+		       "not enough bits (%"PRIdPTR") "
 		       "to index %d-bit cappage at " VG_ADDR_FMT,
 		       VG_ADDR_PRINTF (address), remaining, bits,
 		       VG_ADDR_PRINTF (vg_addr_chop (address, remaining)));
@@ -202,7 +210,7 @@ as_lookup_rel_internal (vg_activity_t activity,
 	    remaining -= bits;
 
 	    if (dump_path)
-	      debug (0, "Indexing cappage: %d/%d (%d)",
+	      debug (0, "Indexing cappage: %d/%d (%"PRIdPTR")",
 		     offset, bits, remaining);
 
 	    root = &object->caps[offset];
@@ -212,7 +220,8 @@ as_lookup_rel_internal (vg_activity_t activity,
 	case vg_cap_folio:
 	  if (remaining < VG_FOLIO_OBJECTS_LOG2)
 	    {
-	      debug (1, "Translating " VG_ADDR_FMT "; not enough bits (%d) "
+	      debug (1, "Translating " VG_ADDR_FMT "; "
+		     "not enough bits (%"PRIdPTR") "
 		     "to index folio at " VG_ADDR_FMT,
 		     VG_ADDR_PRINTF (address), remaining,
 		     VG_ADDR_PRINTF (vg_addr_chop (address, remaining)));
@@ -242,7 +251,7 @@ as_lookup_rel_internal (vg_activity_t activity,
 	  remaining -= VG_FOLIO_OBJECTS_LOG2;
 
 	  if (dump_path)
-	    debug (0, "Indexing folio: %d/%d (%d)",
+	    debug (0, "Indexing folio: %d/%d (%"PRIdPTR")",
 		   i, VG_FOLIO_OBJECTS_LOG2, remaining);
 
 	  break;
@@ -266,7 +275,8 @@ as_lookup_rel_internal (vg_activity_t activity,
 
 	    if (remaining < bits)
 	      {
-		debug (1, "Translating " VG_ADDR_FMT "; not enough bits (%d) "
+		debug (1, "Translating " VG_ADDR_FMT "; "
+		       "not enough bits (%"PRIdPTR") "
 		       "to index %d-bit %s at " VG_ADDR_FMT,
 		       VG_ADDR_PRINTF (address), remaining, bits,
 		       vg_cap_type_string (root->type),
@@ -293,7 +303,7 @@ as_lookup_rel_internal (vg_activity_t activity,
 	    remaining -= bits;
 
 	    if (dump_path)
-	      debug (0, "Indexing %s: %d/%d (%d)",
+	      debug (0, "Indexing %s: %d/%d (%"PRIdPTR")",
 		     vg_cap_type_string (root->type), offset, bits, remaining);
 
 	    root = &object->caps[offset];
@@ -325,11 +335,11 @@ as_lookup_rel_internal (vg_activity_t activity,
 	       the slot's guard.  */
 	    {
 	      debug (dump_path ? 0 : 4,
-		     "Found slot at %llx/%d but referenced object "
-		     "(%s) has an untranslated guard of %lld/%d!",
-		     vg_addr_prefix (address), vg_addr_depth (address),
-		     vg_cap_type_string (root->type), VG_CAP_GUARD (root),
-		     VG_CAP_GUARD_BITS (root));
+		     "Found slot at "VG_ADDR_FMT" but referenced object "
+		     "(%s) has an untranslated guard of %"PRIx64"/%d!",
+		     VG_ADDR_PRINTF (address),
+		     vg_cap_type_string (root->type),
+		     VG_CAP_GUARD (root), VG_CAP_GUARD_BITS (root));
 	      return false;
 	    }
 
@@ -339,11 +349,12 @@ as_lookup_rel_internal (vg_activity_t activity,
   assert (remaining == 0);
 
   if (dump_path)
-    debug (0, "Cap at " VG_ADDR_FMT ": " VG_CAP_FMT " -> " VG_ADDR_FMT " (%d)",
+    debug (0, "Cap at " VG_ADDR_FMT ": " VG_CAP_FMT
+	   " -> " VG_ADDR_FMT " (%"PRIdPTR")",
 	   VG_ADDR_PRINTF (vg_addr_chop (address, remaining)),
 	   VG_CAP_PRINTF (root),
 	   VG_ADDR_PRINTF (vg_addr_chop (address,
-				   remaining - VG_CAP_GUARD_BITS (root))),
+					 remaining - VG_CAP_GUARD_BITS (root))),
 	   remaining);
 
   if (type != -1 && type != root->type)
@@ -376,8 +387,8 @@ as_lookup_rel_internal (vg_activity_t activity,
     {
       if (root == &fake_slot)
 	{
-	  debug (1, "%llx/%d resolves to a folio object but want a slot",
-		 vg_addr_prefix (address), vg_addr_depth (address));
+	  debug (1, VG_ADDR_FMT" resolves to a folio object but want a slot",
+		 VG_ADDR_PRINTF (address));
 	  DUMP_OR_RET (false);
 	}
       rt->capp = root;

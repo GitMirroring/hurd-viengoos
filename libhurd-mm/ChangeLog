@@ -1,3 +1,39 @@
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
+	* as.h: Include <stdint.h> and <inttypes.h>.
+	(AS_CHECK_SHADOW): Use correct printf format specifiers.
+	* as.c: Include <stdint.h> and <inttypes.h>.
+	(free_space_split): Use correct printf format specifiers.
+	(as_free): Likewise.
+	(as_alloced_dump): Likewise.
+	* as-lookup.c: Include <stdint.h> and <inttypes.h>.
+	(as_lookup_rel_internal): Use correct printf format specifiers.
+	* as-build.c: Include <stdint.h> and <inttypes.h>.
+	(as_build): Use correct printf format specifiers.
+	* as-dump.c: Include <stdint.h> and <inttypes.h>.
+	(print_nr): Remove function.
+	(do_walk): Use correct printf format specifiers.  Use precision
+	specifiers instead of print_nr.
+	* anonymous.c (fault): Use correct
+	printf format specifiers.
+	(anonymous_pager_alloc): Likewise.
+	* exceptions.c (hurd_activation_handler_normal): Likewise.
+	(hurd_activation_handler_activated): Likewise.
+	(hurd_activation_handler_init_early): Likewise.
+	* map.h: Include <inttypes.h>.
+	(map_find): Use correct printf format specifiers.
+	(REGION_FMT): Likewise.
+	(MAP_FMT): Likewise.
+	* map.c (map_install): Likewise.
+	(map_split): Likewise.
+	* madvise.c (madvise): Likewise.
+	* mmap.c (munmap): Likewise.
+	* mprotect.c (mprotect): Likewise.
+	* pager.c (pager_init): Likewise.
+	* storage.h (storage_alloc): Likewise.
+	* storage.c (storage_alloc): Likewise.
+	(storage_init): Likewise.
+
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
 	* Makefile.am (ARCH_SOURCES) [ARCH_X86_64]: Define.

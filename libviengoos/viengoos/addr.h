@@ -25,6 +25,7 @@
 #include <hurd/types.h>
 #include <viengoos/math.h>
 #include <stdint.h>
+#include <inttypes.h>
 
 #include <assert.h>
 
@@ -53,7 +54,7 @@ struct vg_addr
 /* Client-side capability handle.  */
 typedef struct vg_addr vg_addr_t;
 
-#define VG_ADDR_FMT "%llx/%d"
+#define VG_ADDR_FMT "%"PRIx64 "/%d"
 #define VG_ADDR_PRINTF(addr_) vg_addr_prefix ((addr_)), vg_addr_depth ((addr_))
 
 /* Create an address given a prefix and a depth.  */
@@ -72,7 +73,7 @@ typedef struct vg_addr vg_addr_t;
 #define VG_ADDR_INIT(prefix_, depth_) \
   { .raw = ((((prefix_) << 1) | 1) << (VG_ADDR_BITS - (depth_))) }
 
-#define VG_ADDR_VOID ((struct vg_addr) { 0ULL })
+#define VG_ADDR_VOID ((struct vg_addr) { UINT64_C(0) })
 #define VG_ADDR_EQ(a, b) (a.raw == b.raw)
 #define VG_ADDR_IS_VOID(a) (VG_ADDR_EQ (a, VG_ADDR_VOID))
 
@@ -88,7 +89,8 @@ static inline uint64_t
 vg_addr_prefix (vg_addr_t addr)
 {
   /* (Clear the boundary bit and shift right 1.)  */
-  return (addr.raw & ~(1ULL << (VG_ADDR_BITS - vg_addr_depth (addr)))) >> 1;
+  return (addr.raw & ~(UINT64_C (1)
+		       << (VG_ADDR_BITS - vg_addr_depth (addr)))) >> 1;
 }
 
 /* Extend the address VG_ADDR by concatenating the lowest DEPTH bits of
@@ -100,8 +102,8 @@ vg_addr_extend (vg_addr_t addr, uint64_t prefix, int depth)
   assertx (depth >= 0, "depth: %d", depth);
   assertx (vg_addr_depth (addr) + depth <= VG_ADDR_BITS,
 	   "addr: " VG_ADDR_FMT "; depth: %d", VG_ADDR_PRINTF (addr), depth);
-  assertx (prefix < (1ULL << depth),
-	   "prefix: %llx; depth: %lld", prefix, 1ULL << depth);
+  assertx (prefix < (UINT64_C (1) << depth),
+	   "prefix: %"PRIx64"; depth: %"PRId64, prefix, UINT64_C (1) << depth);
   return VG_ADDR (vg_addr_prefix (addr)
 	       | (prefix << (VG_ADDR_BITS - vg_addr_depth (addr) - depth)),
 	       vg_addr_depth (addr) + depth);
@@ -115,8 +117,9 @@ vg_addr_extend (vg_addr_t addr, uint64_t prefix, int depth)
     assertx (d__ >= 0, "depth: %d", d__);				\
     assertx (vg_addr_depth ((a__)) + (d__) <= VG_ADDR_BITS,		\
 	     "addr: " VG_ADDR_FMT "; depth: %d", VG_ADDR_PRINTF (a__), d__); \
-    assertx (p__ < (1ULL << d__),					\
-	     "prefix: %llx; depth: %lld", p__, 1ULL << d__);		\
+    assertx (p__ < (UINT64_C(1) << d__),				\
+	     "prefix: %"PRIx64"; depth: %"PRId64,			\
+	     p__, UINT64_C (1) << d__);					\
     VG_ADDR (vg_addr_prefix ((a__))					\
 	     | ((p__) << (VG_ADDR_BITS - vg_addr_depth ((a__)) - (d__))), \
 	     vg_addr_depth ((a__)) + (d__));				\
@@ -130,7 +133,8 @@ vg_addr_chop (vg_addr_t addr, int depth)
   int d = vg_addr_depth (addr) - depth;
   assert (d >= 0);
 
-  return VG_ADDR (vg_addr_prefix (addr) & ~((1ULL << (VG_ADDR_BITS - d)) - 1),
+  return VG_ADDR (vg_addr_prefix (addr)
+		  & ~((UINT64_C (1) << (VG_ADDR_BITS - d)) - 1),
 		  d);
 }
 
@@ -141,7 +145,7 @@ vg_addr_extract (vg_addr_t addr, int width)
   assert (width <= vg_addr_depth (addr));
 
   return (vg_addr_prefix (addr) >> (VG_ADDR_BITS - vg_addr_depth (addr)))
-    & ((1ULL << width) - 1);
+    & ((UINT64_C (1) << width) - 1);
 }
 
 /* Convert an address to a pointer.  The address must name an object

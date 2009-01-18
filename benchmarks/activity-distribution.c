@@ -6,6 +6,8 @@
 #include <string.h>
 #include <pthread.h>
 #include <assert.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 #include <viengoos/activity.h>
 #include <hurd/storage.h>
@@ -124,7 +126,7 @@ main (int argc, char *argv[])
 	  {
 	    uintptr_t *p = buffers[i] + j;
 	    assertx (p[0] == j && p[1] == hurd_myself (),
-		     "%x: %x =? %x, thread: %x",
+		     "%p: %"PRIxPTR" =? %x, thread: %"PRIxPTR,
 		     p, p[0], j, p[1]);
 
 	    t += * (int *) (buffers[i] + j);
@@ -140,7 +142,7 @@ main (int argc, char *argv[])
 
     /* We need to return t, otherwise, the above loop will be
        optimized away.  */
-    return (void *) t;
+    return (void *) (uintptr_t) t;
   }
 
   /* Start the threads.  */

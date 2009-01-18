@@ -139,7 +139,7 @@ fault (struct pager *pager, uintptr_t offset, int count, bool read_only,
   assert (anon->magic == ANONYMOUS_MAGIC);
 
   debug (5, "%p: fault at %p, spans %d pg (%d kb); "
-	 "pager: %p-%p (%d pages; %d kb), offset: %x",
+	 "pager: %p-%p (%"PRIdPTR" pages; %"PRIdPTR" kb), offset: %"PRIxPTR,
 	 anon, (void *) fault_addr, count, count * PAGESIZE / 1024,
 	 (void *) (uintptr_t) vg_addr_prefix (anon->map_area),
 	 (void *) (uintptr_t) vg_addr_prefix (anon->map_area) + anon->pager.length,
@@ -191,7 +191,7 @@ fault (struct pager *pager, uintptr_t offset, int count, bool read_only,
   fault_addr &= ~(PAGESIZE - 1);
 
   assertx (offset + count * PAGESIZE <= pager->length,
-	   "%x + %d pages <= %x",
+	   "%"PRIxPTR" + %d pages <= %"PRIxPTR,
 	   offset, count, pager->length);
 
   if (count == 1 && ! anon->fill)
@@ -213,10 +213,11 @@ fault (struct pager *pager, uintptr_t offset, int count, bool read_only,
       count = (left + PAGESIZE + right) / PAGESIZE;
 
       assertx (offset + count * PAGESIZE <= pager->length,
-	       "%x + %d pages <= %x",
+	       "%"PRIxPTR" + %d pages <= %"PRIxPTR,
 	       offset, count, pager->length);
 
-      debug (5, "Faulting %p - %p (%d pages; %d kb); pager at " VG_ADDR_FMT "+%d",
+      debug (5, "Faulting %p - %p (%d pages; %d kb); pager at "
+	     VG_ADDR_FMT "+%"PRIdPTR,
 	     (void *) fault_addr, (void *) fault_addr + count * PAGE_SIZE,
 	     count, count * PAGESIZE / 1024,
 	     VG_ADDR_PRINTF (anon->map_area), offset);
@@ -333,7 +334,7 @@ fault (struct pager *pager, uintptr_t offset, int count, bool read_only,
 	      conflict = hurd_btree_storage_desc_insert (storage_descs,
 							 storage_desc);
 	      assertx (! conflict,
-		       "Fault address: %p, offset: %x",
+		       "Fault address: %p, offset: %"PRIxPTR,
 		       (void *) fault_addr + i * PAGESIZE, o);
 
 	      debug (5, "Allocating storage for %p at " VG_ADDR_FMT,
@@ -429,7 +430,7 @@ fault (struct pager *pager, uintptr_t offset, int count, bool read_only,
 	}
     }
 
-  debug (5, "Fault at %x resolved", fault_addr);
+  debug (5, "Fault at %p resolved", (void *) fault_addr);
 
   assert (anon->magic == ANONYMOUS_MAGIC);
 
@@ -638,7 +639,8 @@ anonymous_pager_alloc (vg_addr_t activity,
 		       void **addr_out)
 {
   assert (addr_out);
-  debug (5, "(%p, %d pages, %x)", hint, length / PAGESIZE, flags);
+  debug (5, "(%p, %"PRIdPTR" pages, %"PRIxPTR")",
+	 hint, length / PAGESIZE, flags);
   assert (((uintptr_t) hint & (PAGESIZE - 1)) == 0);
   assert ((length & (PAGESIZE - 1)) == 0);
   assert (length > 0);
@@ -721,7 +723,8 @@ anonymous_pager_alloc (vg_addr_t activity,
 	{
 	  if ((flags & ANONYMOUS_FIXED))
 	    {
-	      debug (0, "(%p, %x (%p)): Specified range " VG_ADDR_FMT "+%d "
+	      debug (0, "(%p, %"PRIxPTR" (%p)): Specified range "
+		     VG_ADDR_FMT "+%d"
 		     "in use and ANONYMOUS_FIXED specified",
 		     hint, length, hint + length - 1,
 		     VG_ADDR_PRINTF (anon->map_area), count);
@@ -739,7 +742,7 @@ anonymous_pager_alloc (vg_addr_t activity,
       anon->map_area = as_alloc (width, count, true);
       if (VG_ADDR_IS_VOID (anon->map_area))
 	{
-	  debug (0, "(%p, %x (%p)): No VA available",
+	  debug (0, "(%p, %"PRIxPTR" (%p)): No VA available",
 		 hint, length, hint + length - 1);
 	  goto error_with_buffer;
 	}
@@ -770,7 +773,7 @@ anonymous_pager_alloc (vg_addr_t activity,
     panic ("Memory exhausted.");
 
 
-  debug (5, "Installed pager at %p spanning %d pages",
+  debug (5, "Installed pager at %p spanning %"PRIdPTR" pages",
 	 *addr_out, length / PAGESIZE);
 
   return anon;

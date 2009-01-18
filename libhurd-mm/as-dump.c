@@ -26,6 +26,8 @@
 #include <hurd/stddef.h>
 #include <assert.h>
 #include <backtrace.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 #ifdef RM_INTERN
 #include <md5.h>
@@ -33,37 +35,6 @@
 #include "../viengoos/cap.h"
 #include "../viengoos/activity.h"
 #endif
-
-static void
-print_nr (int width, int64_t nr, bool hex)
-{
-  int base = 10;
-  if (hex)
-    base = 16;
-
-  int64_t v = nr;
-  int w = 0;
-  if (v < 0)
-    {
-      v = -v;
-      w ++;
-    }
-  do
-    {
-      w ++;
-      v /= base;
-    }
-  while (v > 0);
-
-  int i;
-  for (i = w; i < width; i ++)
-    S_PUTCHAR (' ');
-
-  if (hex)
-    S_PRINTF ("0x%llx", nr);
-  else
-    S_PRINTF ("%lld", nr);
-}
 
 static void
 do_walk (vg_activity_t activity, int index,
@@ -87,24 +58,24 @@ do_walk (vg_activity_t activity, int index,
 
   S_PRINTF ("[ ");
   if (index != -1)
-    print_nr (3, index, false);
+    S_PRINTF ("%3d", index);
   else
     S_PRINTF ("root");
   S_PRINTF (" ] ");
 
-  print_nr (12, vg_addr_prefix (addr), true);
-  S_PRINTF ("/%d ", vg_addr_depth (addr));
+  S_PRINTF ("%12"PRIx64"/%d ", vg_addr_prefix (addr), vg_addr_depth (addr));
   if (VG_CAP_GUARD_BITS (&vg_cap))
-    S_PRINTF ("| 0x%llx/%d ", VG_CAP_GUARD (&vg_cap), VG_CAP_GUARD_BITS (&vg_cap));
+    S_PRINTF ("| 0x%"PRIx64"/%d ",
+	      VG_CAP_GUARD (&vg_cap), VG_CAP_GUARD_BITS (&vg_cap));
   if (VG_CAP_SUBPAGES (&vg_cap) != 1)
     S_PRINTF ("(%d/%d) ", VG_CAP_SUBPAGE (&vg_cap), VG_CAP_SUBPAGES (&vg_cap));
 
   if (VG_CAP_GUARD_BITS (&vg_cap)
       && VG_ADDR_BITS - vg_addr_depth (addr) >= VG_CAP_GUARD_BITS (&vg_cap))
-    S_PRINTF ("=> 0x%llx/%d ",
+    S_PRINTF ("=> 0x%"PRIx64"/%d ",
 	    vg_addr_prefix (vg_addr_extend (addr,
-				      VG_CAP_GUARD (&vg_cap),
-				      VG_CAP_GUARD_BITS (&vg_cap))),
+					    VG_CAP_GUARD (&vg_cap),
+					    VG_CAP_GUARD_BITS (&vg_cap))),
 	    vg_addr_depth (addr) + VG_CAP_GUARD_BITS (&vg_cap));
 
 #ifdef RM_INTERN

@@ -1,3 +1,7 @@
+2009-01-18  Neal H. Walfield  <neal@gnu.org>
+
+	* ruth.c (main): Use correct printf format specifiers.
+
 2009-01-16  Neal H. Walfield  <neal@gnu.org>
 
 	* ruth.c [USE_L4]: Only include <l4.h> in this case.
