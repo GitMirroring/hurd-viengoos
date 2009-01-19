@@ -17,9 +17,16 @@
    with this program; if not, write to the Free Software Foundation, Inc.,
    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
 
+/* We don't have the run-time support to handle or report assertion
+   failures.  Disable them.  */
+#define NCHECK
+#define NDEBUG
+
 #if HAVE_CONFIG_H
 #include <config.h>
 #endif
+
+#include "page-tables.h"
 
 #define KERNEL_OFFSET 0xffffffff80000000ul
 
@@ -33,23 +40,10 @@ typedef unsigned long long u64;
 
 #define MSR_EFER 0xC0000080
 #define EFER_LME (1 << 8)
-
 
-#define AL __attribute__ ((aligned (4096)))
-static u64 pdir[512] AL; /* page directory, maps 1G (using large pages) */
-static u64 pdp[512] AL;
-static u64 pml4[512] AL;
-
-
-#define PML4_HI ((KERNEL_OFFSET >> (9 + 9 + 21)) & 0x1ff)
-#define PDP_HI ((KERNEL_OFFSET >> (9 + 21)) & 0x1ff)
-
-#define PDIR_ATTR (1 /* present */ | 2 /* rw */ | (1 << 7) /* 2M pages */)
-#define PDIR_ENTRY(base) (base | PDIR_ATTR)
-
-#define PDP_ENTRY (((u64)(u32)&pdir) | (1 /* present */ | 2 /* rw */))
-#define PML4_ENTRY (((u64)(u32)&pdp) | (1 /* present */ | 2 /* rw */))
-
+static struct page_table pdir;
+static struct page_table pdp;
+static struct page_table pml4;
 
 #define GDT_ENRTY_C_LIMIT (((((u64)1) << 16) - 1) \
                           | ((((u64)1) << 4) - 1) << 48)
@@ -72,12 +66,16 @@ cmain32 (u32 magic, u32 addr)
   asm ("mov %0, %%cr4" :: "r" (cr4));
 
   /*   b) setup (initial) PML4 (maps first 1G) */
-  for (unsigned i = 0;i < 512;++i)
-     pdir[i] = PDIR_ENTRY (i * 0x200000 /* 2 MB */);
-  pdp[0] = PDP_ENTRY;
-  pdp[PDP_HI] = PDP_ENTRY;
-  pml4[0] = PML4_ENTRY;
-  pml4[PML4_HI] = PML4_ENTRY;
+  int i;
+  for (i = 0; i < PTES; ++i)
+    pdir.entry[i] = pde (i * 0x200000, false, PTE_RWX, true);
+
+  pdp.entry[0] = pdpe ((uint64_t) (uint32_t) &pdir, false, PTE_RWX, false);
+  pdp.entry[ADDR_PDP_INDEX (KERNEL_OFFSET)] = pdp.entry[0];
+
+  pml4.entry[0] = pml4e ((uint64_t) (uint32_t) &pdp, false, PTE_RWX);
+  pml4.entry[ADDR_PML4_INDEX (KERNEL_OFFSET)] = pml4.entry[0];
+
   asm ("mov %0, %%cr3" :: "r" (&pml4));
 
   /*   c) enable long mode (doesn't activate it) */
