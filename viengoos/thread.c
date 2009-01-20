@@ -19,8 +19,11 @@
    <http://www.gnu.org/licenses/>.  */
 
 #if 0
-#include <l4.h>
-#include <l4/thread-start.h>
+#ifdef USE_L4
+# include <l4.h>
+# include <l4/thread-start.h>
+#endif
+
 #include <hurd/ihash.h>
 #include <viengoos/cap.h>
 #include <hurd/stddef.h>
@@ -62,8 +65,9 @@ static int thread_id_next;
 static struct hurd_ihash tid_to_thread;
 
 struct thread *
-thread_lookup (l4_thread_id_t threadid)
+thread_lookup (vg_thread_id_t threadid)
 {
+#ifdef USE_L4
   struct thread *thread = hurd_ihash_find (&tid_to_thread,
 					   l4_thread_no (threadid));
   if (! thread)
@@ -80,11 +84,16 @@ thread_lookup (l4_thread_id_t threadid)
   assert (thread->tid == threadid);
 
   return thread;
+#else
+# warning thread_lookup unimplemented
+  assert (0);
+#endif
 }
 
 void
 thread_init (struct thread *thread)
 {
+#ifdef USE_L4
   static bool have_tid_to_thread_hash;
   if (! have_tid_to_thread_hash)
     {
@@ -120,11 +129,16 @@ thread_init (struct thread *thread)
   assert (had_value == false);
 
   thread->init = true;
+#else
+# warning thread_init unimplemented
+  assert (0);
+#endif
 }
 
 void
 thread_deinit (struct activity *activity, struct thread *thread)
 {
+#ifdef USE_L4
   debug (4, "Destroying thread 0x%x.%x",
 	 l4_thread_no (thread->tid), l4_version (thread->tid));
 
@@ -143,6 +157,10 @@ thread_deinit (struct activity *activity, struct thread *thread)
   assert (removed);
 
   thread->init = false;
+#else
+# warning thread_deinit unimplemented
+  assert (0);
+#endif
 }
 
 /* FIXME:
@@ -165,6 +183,7 @@ thread_deinit (struct activity *activity, struct thread *thread)
 void
 thread_commission (struct thread *thread)
 {
+#if USE_L4
   assert (! thread->commissioned);
 
   if (! thread->init)
@@ -209,11 +228,16 @@ thread_commission (struct thread *thread)
      plan.)  */
 
   thread->commissioned = 1;
+#else
+# warning thread_commision: Unimplemented.
+  assert (0);
+#endif
 }
 
 void
 thread_decommission (struct thread *thread)
 {
+#if USE_L4
   assert (thread->commissioned);
 
   debug (5, "Decommissioning thread 0x%x.%x",
@@ -231,11 +255,16 @@ thread_decommission (struct thread *thread)
 	   l4_thread_no (tid), l4_version (tid));
 
   thread->commissioned = 0;
+#else
+# warning thread_decommision: Unimplemented.
+  assert (0);
+#endif
 }
 
 static void
 control_to_string (uintptr_t control, char string[33])
 {
+#if 0
   int i = 0;
   string[i ++] = (control & _L4_XCHG_REGS_DELIVER) ? 'd' : '-';
   string[i ++] = (control & _L4_XCHG_REGS_SET_HALT) ? 'h' : '-';
@@ -248,6 +277,7 @@ control_to_string (uintptr_t control, char string[33])
   string[i ++] = (control & _L4_XCHG_REGS_CANCEL_RECV) ? 'R' : '-';
   string[i ++] = (control & _L4_XCHG_REGS_HALT) ? 'H' : '-';
   string[i] = 0;
+#endif
 }
 
 error_t
@@ -261,6 +291,7 @@ thread_exregs (struct activity *principal,
 	       uintptr_t *sp, uintptr_t *ip,
 	       uintptr_t *eflags, uintptr_t *user_handle)
 {
+#if USE_L4
   if ((control & ~(VG_EXREGS_SET_REGS
 		   | VG_EXREGS_GET_REGS
 		   | VG_EXREGS_START
@@ -430,6 +461,10 @@ thread_exregs (struct activity *principal,
 	}
     }
 
+#else
+# warning thread_exregs: unimplemented
+  assert (0);
+#endif
   return 0;
 }
 
@@ -439,6 +474,7 @@ thread_activate (struct activity *activity,
 		 struct messenger *messenger,
 		 bool may_block)
 {
+#if USE_L4
   assert (messenger);
   assert (object_type ((struct vg_object *) messenger) == vg_cap_messenger);
 
@@ -589,6 +625,10 @@ thread_activate (struct activity *activity,
 	     thread->tid, string, c);
     }
 
+#else
+# warning thread_activate: unimplemented
+  assert (0);
+#endif
   return true;
 }
 

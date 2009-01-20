@@ -19,8 +19,10 @@
    <http://www.gnu.org/licenses/>.  */
 
 #if 0
+#ifdef USE_L4
 #include <l4.h>
 #include <l4/pagefault.h>
+#endif
 #include <viengoos/cap.h>
 #include <hurd/stddef.h>
 #include <viengoos/thread.h>

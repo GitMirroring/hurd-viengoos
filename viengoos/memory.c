@@ -27,14 +27,16 @@
 #include <string.h>
 #include <inttypes.h>
 
-#include <l4.h>
 #include <hurd/btree.h>
 #include <hurd/stddef.h>
 
 #ifdef _L4_TEST_ENVIRONMENT
-#include <sys/mman.h>
-#else
-#include "sigma0.h"
+# include <sys/mman.h>
+#endif
+
+#ifdef USE_L4
+# include <l4.h>
+# include "sigma0.h"
 #endif
 
 /* This can account 4G pages * 4k = 16TB of memory.  */

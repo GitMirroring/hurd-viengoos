@@ -33,6 +33,7 @@ int pager_min_alloc_before_next_collect;
 static void
 is_clean (struct object_desc *desc)
 {
+#ifdef USE_L4
 #ifndef NDEBUG
   struct vg_object *object = object_desc_to_object (desc);
   l4_fpage_t result = l4_unmap_fpage (l4_fpage ((uintptr_t) object,
@@ -60,6 +61,9 @@ is_clean (struct object_desc *desc)
 	       vg_cap_type_string (desc->type), VG_OID_PRINTF (desc->oid),
 	       object);
     }
+#endif
+#else
+#warning is_clean: Implement me.
 #endif
 }
 

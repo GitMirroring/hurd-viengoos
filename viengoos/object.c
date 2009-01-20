@@ -19,7 +19,9 @@
    <http://www.gnu.org/licenses/>.  */
 
 #if 0
-#include <l4.h>
+#ifdef USE_L4
+# include <l4.h>
+#endif
 #include <string.h>
 #include <hurd/stddef.h>
 #include <hurd/ihash.h>
@@ -132,8 +134,10 @@ memory_object_alloc (struct activity *activity,
   memset (odesc, 0, sizeof (*odesc));
 
   /* Clear the status bits.  */
-#ifndef _L4_TEST_ENVIRONMENT
+#ifdef USE_L4
   l4_flush (l4_fpage ((uintptr_t) object, PAGESIZE));
+#else
+# warning memory_object_alloc: need l4_flush equiv...
 #endif
 
   odesc->type = type;

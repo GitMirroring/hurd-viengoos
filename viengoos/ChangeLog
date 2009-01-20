@@ -1,5 +1,24 @@
 2009-01-20  Neal H. Walfield  <neal@gnu.org>
 
+	* memory.c [USE_L4]: Only include <l4.h> and "sigma0.h" in this
+	case.
+	* object.c [USE_L4]: Only include <l4.h> in this case.
+	(memory_object_alloc) [! USE_L4]: Print warning and abort.
+	* pager.c (is_clean) [! USE_L4]: Likewise.
+	* server.c [USE_L4]: Only include <l4.h> and <l4/pagefault.h> in
+	this case.
+	* thread.c [USE_L4]: Only include <l4.h> and <l4/thread-start.h>
+	in this case.
+	(thread_lookup) [! USE_L4]: Print warning and abort.
+	(thread_init) [! USE_L4]: Likewise.
+	(thread_deinit) [! USE_L4]: Likewise.
+	(thread_commission) [! USE_L4]: Likewise.
+	(thread_decommission) [! USE_L4]: Likewise.
+	(thread_exregs) [! USE_L4]: Likewise.
+	(thread_activate) [! USE_L4]: Likewise.
+
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
 	* activity.c (activity_destroy): Use correct printf format
 	specifiers.
 	* memory.c: Include <inttypes.h>.
