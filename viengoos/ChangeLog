@@ -1,5 +1,9 @@
 2009-01-20  Neal H. Walfield  <neal@gnu.org>
 
+	* zalloc.c (ZONE_SIZE): Correct computation.
+
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
 	* Makefile.am (viengoos_LDADD): Replace libhurd-btree.a with
 	libhurd-btree-kernel.a.
 
