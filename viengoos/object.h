@@ -326,8 +326,12 @@ extern void memory_object_destroy (struct activity *activity,
     /* Objects better be on a page boundary.  */			\
     assert (((uintptr_t) (object__) & (PAGESIZE - 1)) == 0);		\
     /* And they better be in memory.  */				\
-    assert (first_frame <= (uintptr_t) (object__));			\
-    assert ((uintptr_t) (object__) <= last_frame);			\
+    assertx (first_frame <= (uintptr_t) (object__),			\
+	     "%"PRIxPTR" <= %p <= %"PRIxPTR,				\
+	     first_frame, object__, last_frame);			\
+    assertx ((uintptr_t) (object__) <= last_frame,			\
+	     "%"PRIxPTR" <= %p <= %"PRIxPTR,				\
+	     first_frame, object__, last_frame);			\
 									\
     &object_descs[((uintptr_t) (object__) - first_frame) / PAGESIZE];	\
   })

@@ -1,5 +1,10 @@
 2009-01-20  Neal H. Walfield  <neal@gnu.org>
 
+	* memory.c (memory_add): Fix the calculate of the last page.
+	* object.h (object_to_object_desc): Make assert more verbose.
+
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
 	* activity.h (struct activity): Change free_bad_karma, free_goal,
 	free_allocations, free_initial_allocation, and frames_excluded
 	types' to uint32_t.

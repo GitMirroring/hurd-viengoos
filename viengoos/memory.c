@@ -255,8 +255,8 @@ memory_add (uintptr_t start, uintptr_t end)
   bool first = first_frame == 0 && last_frame == 0;
   if (first || start < first_frame)
     first_frame = start;
-  if (first || end - PAGESIZE > last_frame)
-    last_frame = end - PAGESIZE;
+  if (first || end - (PAGESIZE - 1) > last_frame)
+    last_frame = end - (PAGESIZE - 1);
 
   uintptr_t start_reservation;
   uintptr_t end_reservation;
