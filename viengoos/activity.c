@@ -311,15 +311,7 @@ activity_prepare (struct activity *principal, struct activity *activity)
   activity_children_list_init (&activity->children, "activity->children");
 
   static const char *names[VG_OBJECT_PRIORITY_LEVELS]
-    = { "inactive-64", "inactive-63", "inactive-62", "inactive-61",
-	"inactive-60", "inactive-59", "inactive-58", "inactive-57",
-	"inactive-56", "inactive-55", "inactive-54", "inactive-53",
-	"inactive-52", "inactive-51", "inactive-50", "inactive-49",
-	"inactive-48", "inactive-47", "inactive-46", "inactive-45",
-	"inactive-44", "inactive-43", "inactive-42", "inactive-41",
-	"inactive-40", "inactive-39", "inactive-38", "inactive-37",
-	"inactive-36", "inactive-35", "inactive-34", "inactive-33",
-	"inactive-32", "inactive-31", "inactive-30", "inactive-29",
+    = { "inactive-32", "inactive-31", "inactive-30", "inactive-29",
 	"inactive-28", "inactive-27", "inactive-26", "inactive-25",
 	"inactive-24", "inactive-23", "inactive-22", "inactive-21",
 	"inactive-20", "inactive-19", "inactive-18", "inactive-17",
@@ -334,15 +326,7 @@ activity_prepare (struct activity *principal, struct activity *activity)
 	"inactive16", "inactive17", "inactive18", "inactive19",
 	"inactive20", "inactive21", "inactive22", "inactive23",
 	"inactive24", "inactive25", "inactive26", "inactive27",
-	"inactive28", "inactive29", "inactive30", "inactive31",
-	"inactive32", "inactive33", "inactive34", "inactive35",
-	"inactive36", "inactive37", "inactive38", "inactive39",
-	"inactive40", "inactive41", "inactive42", "inactive43",
-	"inactive44", "inactive45", "inactive46", "inactive47",
-	"inactive48", "inactive49", "inactive50", "inactive51",
-	"inactive52", "inactive53", "inactive54", "inactive55",
-	"inactive56", "inactive57", "inactive58", "inactive59",
-	"inactive60", "inactive61", "inactive62", "inactive63" };
+	"inactive28", "inactive29", "inactive30", "inactive31" };
  
   int i;
   for (i = VG_OBJECT_PRIORITY_MIN; i <= VG_OBJECT_PRIORITY_MAX; i ++)

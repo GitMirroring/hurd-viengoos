@@ -1,3 +1,8 @@
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
+	* activity.c (activity_prepare): Adjust initialization code
+	according to the number of priority levels.
+
 2009-01-18  Neal H. Walfield  <neal@gnu.org>
 
 	* object.h (object_desc_to_object): Use correct printf format

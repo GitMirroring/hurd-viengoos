@@ -1,5 +1,9 @@
 2009-01-20  Neal H. Walfield  <neal@gnu.org>
 
+	* viengoos/cap.h (VG_OBJECT_PRIORITY_BITS): Lower to 6.
+
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
 	* viengoos/rpc.h: Include <stdbool.h>.
 
 2009-01-18  Neal H. Walfield  <neal@gnu.org>

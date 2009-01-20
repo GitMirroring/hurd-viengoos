@@ -194,9 +194,9 @@ vg_cap_type_strengthen (enum vg_cap_type type)
 
 /* Object policy.  */
 
-/* The object priority is a signed 7-bit number (-64 -> 63).  A lower
+/* The object priority is a signed 6-bit number (-32 -> 31).  A lower
    numeric value corresponds to a lower priority.  */
-#define VG_OBJECT_PRIORITY_BITS 7
+#define VG_OBJECT_PRIORITY_BITS 6
 #define VG_OBJECT_PRIORITY_LEVELS (1 << VG_OBJECT_PRIORITY_BITS)
 #define VG_OBJECT_PRIORITY_MIN (-(1 << (VG_OBJECT_PRIORITY_BITS - 1)))
 #define VG_OBJECT_PRIORITY_DEFAULT (0)
