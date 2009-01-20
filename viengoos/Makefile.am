@@ -75,7 +75,7 @@ viengoos_SOURCES =                              \
 	${arch_src}
 
 viengoos_LDADD =				\
-	../libhurd-btree/libhurd-btree.a	\
+	../libhurd-btree/libhurd-btree-kernel.a	\
 	../libhurd-ihash/libhurd-ihash-kernel.a	\
 	../libhurd-mm/libas-kernel.a		\
 	../libc-parts/libc-kernel.a		\
