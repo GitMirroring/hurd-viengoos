@@ -1,3 +1,7 @@
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
+	* viengoos/rpc.h: Include <stdbool.h>.
+
 2009-01-18  Neal H. Walfield  <neal@gnu.org>
 
 	* viengoos/addr.h: Include <inttypes.h>.

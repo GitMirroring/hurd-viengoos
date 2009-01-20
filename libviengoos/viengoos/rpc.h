@@ -48,6 +48,7 @@
 #include <viengoos/message.h>
 #include <viengoos/ipc.h>
 #include <errno.h>
+#include <stdbool.h>
 
 #ifdef RM_INTERN
 extern struct vg_message *reply_buffer;
