@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #ifdef USE_L4
 # include <l4.h>
 # include <l4/thread-start.h>
@@ -696,4 +695,4 @@ thread_deliver_pending (struct activity *activity,
 
   utcb->pending_message = 0;
 }
-#endif
+

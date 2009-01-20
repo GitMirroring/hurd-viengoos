@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #include <errno.h>
 #include <assert.h>
 #include <viengoos/cap.h>
@@ -467,4 +466,3 @@ activity_dump (struct activity *activity)
       do_activity_dump (activity, 0);
     }
 }
-#endif

@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #include <assert.h>
 #include <hurd/stddef.h>
 #include <viengoos/messenger.h>
@@ -220,4 +219,3 @@ cap_shootdown (struct activity *activity, struct vg_cap *root)
 
   doit (root, VG_ADDR_BITS);
 }
-#endif

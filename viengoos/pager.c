@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #include "memory.h"
 #include "zalloc.h"
 #include "activity.h"
@@ -563,4 +562,4 @@ pager_collect (int goal)
 
   return total_freed;
 }
-#endif
+

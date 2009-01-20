@@ -23,7 +23,6 @@
 #include <config.h>
 #endif
 
-#if 0
 #include <assert.h>
 #include <string.h>
 #include <stdint.h>
@@ -306,5 +305,4 @@ zalloc_dump_zones (const char *prefix)
 
   assertx (available == zalloc_memory, "%d != %d", available, zalloc_memory);
 }
-#endif
 #endif

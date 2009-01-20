@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #ifdef USE_L4
 #include <l4.h>
 #include <l4/pagefault.h>
@@ -49,6 +48,7 @@
 struct futex_waiter_list futex_waiters;
 #endif
 
+#if 0
 #ifndef NDEBUG
 
 struct trace_buffer rpc_trace = TRACE_BUFFER_INIT ("rpcs", 0,

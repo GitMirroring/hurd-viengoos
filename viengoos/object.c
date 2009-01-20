@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #ifdef USE_L4
 # include <l4.h>
 #endif
@@ -88,7 +87,7 @@ object_init (void)
     panic ("Failed to allocate memory for object hash!\n");
 
   hurd_ihash_init_with_buffer (&objects, true,
-			       (int) (&((struct object_desc *)0)->locp),
+			       (uintptr_t) (&((struct object_desc *)0)->locp),
 			       buffer, size);
 
 
@@ -1348,4 +1347,4 @@ object_wait_queue_unlink (struct activity *activity,
 
   object_wait_queue_check (activity, messenger);
 }
-#endif
+

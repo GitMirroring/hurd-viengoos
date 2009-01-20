@@ -18,7 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
@@ -346,4 +345,4 @@ messenger_destroy (struct activity *activity, struct messenger *messenger)
     /* MESSENGER is attached to a wait queue.  Detach it.  */
     object_wait_queue_unlink (activity, messenger);
 }
-#endif
+
