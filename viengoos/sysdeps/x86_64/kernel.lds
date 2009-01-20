@@ -74,6 +74,7 @@ SECTIONS
 
   .text : AT (ADDR (.text) - base)
   {
+    _kernel_proper_start = .;
     _text = .;
     *(.text)
     _etext = .;
@@ -99,6 +100,7 @@ SECTIONS
     *(.bss)
     *(COMMON)
     _ebss = .;
+    _kernel_proper_end = .;
     _end = .;
   }
 }

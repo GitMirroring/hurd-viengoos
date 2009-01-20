@@ -33,8 +33,12 @@
 #include "pic.h"
 #include "timer.h"
 #include "tss.h"
+#include "boot-modules.h"
+#include "sys.h"
+#include "memory.h"
+#include "zalloc.h"
 
-#include "../generic/multiboot.h"
+#include "multiboot.h"
 
 /* XXX move to multiboot.h? */
 #define MULTIBOOT_INFO_FLAG_MEM              0
@@ -128,7 +132,7 @@ cmain (uint32_t magic, uint32_t addr)
       /* We make a copy so that we leave the multiboot structure
 	 completely intact for the root task.  */
       cmdline = alloca (strlen ((char *)(uintptr_t)boot_info->cmdline) + 1);
-      strcpy (cmdline, (char *)(uintptr_t)boot_info->cmdline);
+      __builtin_strcpy (cmdline, (char *)(uintptr_t)boot_info->cmdline);
 
       str = cmdline;
   
@@ -192,6 +196,89 @@ char stack[STACK_SIZE] __attribute__((__aligned__(16)));
 
 
 void
+find_components (void)
+{
+  multiboot_info_t *mbi = (multiboot_info_t *) boot_info;
+
+  /* Load the module information.  */
+  if (CHECK_FLAG (mbi->flags, 3))
+    {
+      module_t *mod = (module_t *) (uintptr_t) mbi->mods_addr;
+
+      boot_module_count = mbi->mods_count;
+      if (boot_module_count > BOOT_MODULES_MAX)
+	{
+	  printf ("WARNING: passed %d modules but only support %d!",
+		  boot_module_count, BOOT_MODULES_MAX);
+	  boot_module_count = BOOT_MODULES_MAX;
+	}
+
+      int i;
+      for (i = 0; i < boot_module_count; i++)
+	{
+	  boot_modules[i].start = KERNEL_OFFSET + mod[i].mod_start;
+	  boot_modules[i].end = KERNEL_OFFSET + mod[i].mod_end;
+	  boot_modules[i].command_line
+	    = (char *) KERNEL_OFFSET + mod[i].string;
+	}
+    }
+}
+
+static void
+memory_configure (void)
+{
+  multiboot_info_t *mbi = (multiboot_info_t *) boot_info;
+
+  /* Reserve their memory.  */
+  int i;
+  for (i = 0; i < boot_module_count; i ++)
+    {
+      if (! memory_reserve (boot_modules[i].start, boot_modules[i].end,
+			    i == 0 ? memory_reservation_system_executable
+			    : memory_reservation_modules))
+	panic ("Failed to reserve memory for boot module %d (%s).",
+	       i, boot_modules[i].command_line);
+      if (boot_modules[i].command_line
+	  && ! memory_reserve ((uintptr_t) boot_modules[i].command_line,
+			       (uintptr_t) boot_modules[i].command_line
+			       + strlen (boot_modules[i].command_line),
+			       i == 0 ? memory_reservation_system_executable
+			       : memory_reservation_modules))
+	panic ("Failed to reserve memory for boot module %d's "
+	       "command line (%s).",
+	       i, boot_modules[i].command_line);
+    }
+
+  /* Grab all available physical memory.  */
+  do_debug (3)
+    memory_reserve_dump ();
+
+  if (CHECK_FLAG (mbi->flags, 0))
+    {
+#define LOWER_MEMORY_START 0
+      if (mbi->mem_lower)
+	{
+	  uintptr_t mem = mbi->mem_lower * 1024;
+	  mem &= ~(PAGESIZE - 1);
+	  memory_add (KERNEL_OFFSET + LOWER_MEMORY_START,
+		      KERNEL_OFFSET + mem - 1);
+	}
+#define UPPER_MEMORY_START (1024 * 1024)
+      if (mbi->mem_upper)
+	{
+	  uintptr_t mem = mbi->mem_upper * 1024;
+	  mem &= ~(PAGESIZE - 1);
+	  memory_add (KERNEL_OFFSET + UPPER_MEMORY_START,
+		      KERNEL_OFFSET + mem - 1);
+	}
+    }
+
+  zalloc_dump_zones (__func__);
+
+  printf ("memory: %lx-%lx\n", first_frame, last_frame);
+}
+
+void
 arch_bootstrap (void)
 {
   /* We wait until now to dump the multiboot infor structure as this
@@ -214,11 +301,10 @@ arch_bootstrap (void)
   /* setup timer XXX move to platform */
   setup_timer ();
 
-  panic ("unfinished\n");
-
-#if 0
-  /* Reserve the rm binary.  */
-  if (! memory_reserve ((uintptr_t) &_start, (uintptr_t) &_end,
+  /* Reserve the binary.  */
+  extern char _kernel_proper_start, _kernel_proper_end;
+  if (! memory_reserve ((uintptr_t) &_kernel_proper_start,
+			(uintptr_t) &_kernel_proper_end,
 			memory_reservation_self))
     panic ("Failed to reserve memory for self.");
 
@@ -226,7 +312,6 @@ arch_bootstrap (void)
   find_components ();
 
   memory_configure ();
-#endif
 }
 
 

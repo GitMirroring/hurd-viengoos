@@ -252,6 +252,12 @@ memory_add (uintptr_t start, uintptr_t end)
       debug (5, "Ignoring page at address 0");
     }
 
+  bool first = first_frame == 0 && last_frame == 0;
+  if (first || start < first_frame)
+    first_frame = start;
+  if (first || end - PAGESIZE > last_frame)
+    last_frame = end - PAGESIZE;
+
   uintptr_t start_reservation;
   uintptr_t end_reservation;
 

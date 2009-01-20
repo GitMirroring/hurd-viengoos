@@ -315,6 +315,8 @@ main (int argc, char *argv[])
   /* Bootstrap the system.  */
   bootstrap ();
 
+  panic ("unfinished\n");
+
   // TODO
 #if 0
   /* And, start serving requests.  */
