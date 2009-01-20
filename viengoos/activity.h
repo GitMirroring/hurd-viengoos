@@ -122,13 +122,13 @@ struct activity
      simply start evicting.  We also set its free bad karma.  Each
      time it is choosen for deallocation, we decrement it.  Only when
      FREE_BAD_KARMA is again zero do we give it this chance again.  */
-  uintptr_t free_bad_karma;
-  uintptr_t free_goal;
-  uintptr_t free_allocations;
-  uintptr_t free_initial_allocation;
+  uint32_t free_bad_karma;
+  uint32_t free_goal;
+  uint32_t free_allocations;
+  uint32_t free_initial_allocation;
   /* The number of pages that are to be excluded from FRAMES_TOTAL
      when looking for a process to page.  */
-  uintptr_t frames_excluded;
+  uint32_t frames_excluded;
 
   struct vg_object_name name;
 };
