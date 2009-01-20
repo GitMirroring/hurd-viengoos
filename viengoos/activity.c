@@ -228,7 +228,7 @@ activity_destroy (struct activity *activity, struct activity *victim)
     do_debug (1)
       if (victim->frames_total != count || victim->frames_local != count)
 	{
-	  debug (0, "activity (%llx), total = %d, local: %d, count: %d",
+	  debug (0, "activity (" VG_OID_FMT "), total = %d, local: %d, count: %d",
 		 object_to_object_desc ((struct vg_object *) victim)->oid,
 		 victim->frames_total, victim->frames_local, count);
 	  activity_dump (root_activity);
@@ -459,7 +459,7 @@ activity_dump (struct activity *activity)
 {
   do_debug (5)
     {
-      printf ("Available memory: %d (%d%%); laundry: %d\n",
+      printf ("Available memory: %"PRIdPTR" (%"PRIdPTR"%%); laundry: %d\n",
 	      zalloc_memory + available_list_count (&available),
 	      (100 * (zalloc_memory + available_list_count (&available))) /
 	      memory_total,

@@ -25,6 +25,7 @@
 #include "zalloc.h"
 
 #include <string.h>
+#include <inttypes.h>
 
 #include <l4.h>
 #include <hurd/btree.h>
@@ -88,14 +89,16 @@ memory_reserve (uintptr_t start, uintptr_t end,
 
   struct region region = { start, end };
 
-  debug (5, "Reserving region 0x%x-0x%x (%d)", start, end, type);
+  debug (5, "Reserving region 0x%"PRIxPTR"-0x%"PRIxPTR" (%d)",
+	 start, end, type);
 
   /* Check for overlap.  */
   struct reservation *overlap
     = hurd_btree_reservation_find (&reservations, &region);
   if (overlap)
     {
-      debug (5, "Region 0x%x-0x%x overlaps with region 0x%x-0x%x",
+      debug (5, "Region 0x%"PRIxPTR"-0x%"PRIxPTR" overlaps "
+	     "with region 0x%"PRIxPTR"-0x%"PRIxPTR,
 	     start, end, overlap->region.start, overlap->region.end);
       return false;
     }
@@ -129,7 +132,7 @@ memory_reserve (uintptr_t start, uintptr_t end,
 	  && right->type == type)
 	/* We can coalesce with RIGHT.  */
 	{
-	  debug (5, "Coalescing with region 0x%x-0x%x",
+	  debug (5, "Coalescing with region 0x%"PRIxPTR"-0x%"PRIxPTR,
 		 right->region.start, right->region.end);
 	  right->region.start = start;
 	  coalesced = 1;
@@ -141,7 +144,7 @@ memory_reserve (uintptr_t start, uintptr_t end,
 	  && left->type == type)
 	/* We can coalesce with LEFT.  */
 	{
-	  debug (5, "Coalescing with region 0x%x-0x%x",
+	  debug (5, "Coalescing with region 0x%"PRIxPTR"-0x%"PRIxPTR,
 		 left->region.start, left->region.end);
 
 	  if (right)
@@ -192,7 +195,7 @@ memory_reserve_dump (void)
   struct reservation *r;
   for (r = hurd_btree_reservation_first (&reservations);
        r; r = hurd_btree_reservation_next (r))
-    debug (3, " 0x%x-0x%x", r->region.start, r->region.end);
+    debug (3, " 0x%"PRIxPTR"-0x%"PRIxPTR"", r->region.start, r->region.end);
 }
 
 bool
@@ -219,7 +222,8 @@ memory_is_reserved (uintptr_t start, uintptr_t end,
     }
   while (prev && prev->region.end > start);
 
-  debug (5, "Region 0x%x-0x%x overlaps with reserved region 0x%x-0x%x",
+  debug (5, "Region 0x%"PRIxPTR"-0x%"PRIxPTR" overlaps "
+	 "with reserved region 0x%"PRIxPTR"-0x%"PRIxPTR,
 	 start, end, overlap->region.start, overlap->region.end);
 
   *start_reservation
@@ -237,7 +241,8 @@ memory_add (uintptr_t start, uintptr_t end)
   assert ((start & (PAGESIZE - 1)) == 0);
   assert ((end & (PAGESIZE - 1)) == (PAGESIZE - 1));
 
-  debug (5, "Request to add physical memory 0x%x-0x%x", start, end);
+  debug (5, "Request to add physical memory 0x%"PRIxPTR"-0x%"PRIxPTR"",
+	 start, end);
 
   if (start == 0)
     /* Just drop the page at address 0.  */
@@ -258,13 +263,13 @@ memory_add (uintptr_t start, uintptr_t end)
 	/* Round the start of the reservation down.  */
 	{
 	  start_reservation &= ~(PAGESIZE - 1);
-	  debug (5, "Not adding reserved memory 0x%x-0x%x",
+	  debug (5, "Not adding reserved memory 0x%"PRIxPTR"-0x%"PRIxPTR"",
 		 start_reservation, end_reservation);
 	}
 
       if (start_reservation - start > 0)
 	{
-	  debug (5, "Adding physical memory 0x%x-0x%x",
+	  debug (5, "Adding physical memory 0x%"PRIxPTR"-0x%"PRIxPTR"",
 		 start, start_reservation - 1);
 	  zfree (start, start_reservation - start);
 

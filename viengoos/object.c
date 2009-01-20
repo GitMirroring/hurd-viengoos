@@ -110,7 +110,8 @@ memory_object_alloc (struct activity *activity,
 		     vg_oid_t oid, uintptr_t version,
 		     struct vg_object_policy policy)
 {
-  debug (5, "Allocating %llx(%d), %s", oid, version, vg_cap_type_string (type));
+  debug (5, "Allocating "VG_OID_FMT"(%d), %s",
+	 oid, version, vg_cap_type_string (type));
 
   assert (activity || ! root_activity);
   assert (type != vg_cap_void);
@@ -178,7 +179,7 @@ memory_object_destroy (struct activity *activity, struct vg_object *object)
 				  objects_folio_offset (object))),
 	   vg_cap_type_string (desc->type));
 
-  debug (5, "Destroy %s at 0x%llx (object %d)",
+  debug (5, "Destroy %s at "VG_OID_FMT" (object %d)",
 	 vg_cap_type_string (desc->type), desc->oid,
 	 ((uintptr_t) desc - (uintptr_t) object_descs) / sizeof (*desc));
 
@@ -544,15 +545,15 @@ folio_object_alloc (struct activity *activity,
       switch (vg_folio_object_type (folio, idx))
 	{
 	case vg_cap_activity_control:
-	  debug (4, "Destroying activity at %llx", oid);
+	  debug (4, "Destroying activity at "VG_OID_FMT, oid);
 	  activity_destroy (activity, (struct activity *) object);
 	  break;
 	case vg_cap_thread:
-	  debug (4, "Destroying thread object at %llx", oid);
+	  debug (4, "Destroying thread object at "VG_OID_FMT, oid);
 	  thread_deinit (activity, (struct thread *) object);
 	  break;
 	case vg_cap_messenger:
-	  debug (4, "Destroying messenger object at %llx", oid);
+	  debug (4, "Destroying messenger object at "VG_OID_FMT, oid);
 	  messenger_destroy (activity, (struct messenger *) object);
 	  break;
 	default:

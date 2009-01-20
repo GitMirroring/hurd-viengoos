@@ -599,11 +599,12 @@ thread_raise_exception (struct activity *activity,
 {
   struct messenger *handler
     = (struct messenger *) vg_cap_to_object (activity,
-					  &thread->exception_messenger);
+					     &thread->exception_messenger);
   if (! handler)
     {
       backtrace_print ();
-      debug (0, "Thread %x has no exception handler.", thread->tid);
+      debug (0, "Thread "VG_THREAD_ID_FMT" has no exception handler.",
+	     thread->tid);
     }
   else if (object_type ((struct vg_object *) handler) != vg_cap_messenger)
     debug (0, "%s is not a valid exception handler.",
@@ -624,7 +625,7 @@ thread_deliver_pending (struct activity *activity,
     = (struct vg_utcb *) vg_cap_to_object (activity, &thread->utcb);
   if (! utcb)
     {
-      debug (0, "Malformed thread (%x): no utcb",
+      debug (0, "Malformed thread ("VG_THREAD_ID_FMT"): no utcb",
 	     thread->tid);
       return;
     }

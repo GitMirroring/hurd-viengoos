@@ -1,5 +1,19 @@
 2009-01-20  Neal H. Walfield  <neal@gnu.org>
 
+	* activity.c (activity_destroy): Use correct printf format
+	specifiers.
+	* memory.c: Include <inttypes.h>.
+	(memory_reserve): Use correct printf format specifiers.
+	(memory_reserve_dump): Likewise.
+	(memory_is_reserved): Likewise.
+	(memory_add): Likewise.
+	* object.c (memory_object_alloc): Likewise.
+	(memory_object_destroy): Likewise.
+	(folio_object_alloc): Likewise.
+	* thread.c (thread_activate): Likewise.
+
+2009-01-20  Neal H. Walfield  <neal@gnu.org>
+
 	* zalloc.c (ZONE_SIZE): Correct computation.
 
 2009-01-20  Neal H. Walfield  <neal@gnu.org>
