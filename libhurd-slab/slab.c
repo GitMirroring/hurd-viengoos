@@ -19,17 +19,35 @@
    02111-1307 USA.  */
 
 #if HAVE_CONFIG_H
-#include <config.h>
+# include <config.h>
 #endif
 
-#include <stdlib.h>
 #include <errno.h>
-#include <sys/mman.h>
 #include <assert.h>
 #include <string.h>
 #include <unistd.h>
-#include <pthread.h>
 #include <stdint.h>
+
+/* If NO_MALLOC is defined, we elide any dynamic memory allocation (via
+   malloc or mmap.  */
+#ifndef NO_MALLOC
+# include <stdlib.h>
+# include <sys/mman.h>
+#endif
+
+#ifndef RM_INTERN
+# include <pthread.h>
+#else
+# include "../viengoos/mutex.h"
+# define pthread_mutex_init(lockp, attr) *(lockp) = 0
+# define pthread_mutex_destroy(lockp) do {} while (0)
+# define pthread_mutex_lock(lockp) ss_mutex_lock (lockp)
+# define pthread_mutex_unlock(lockp) ss_mutex_unlock (lockp)
+#endif
+
+#ifdef RM_INTERN
+# define getpagesize() PAGESIZE
+#endif
 
 #include "slab.h"
 
@@ -71,6 +89,9 @@ struct hurd_slab
 static error_t
 allocate_buffer (struct hurd_slab_space *space, size_t size, void **ptr)
 {
+#ifdef NO_MALLOC
+  return space->allocate_buffer (space->hook, getpagesize (), ptr);
+#else
   if (space->allocate_buffer)
     return space->allocate_buffer (space->hook, getpagesize (), ptr);
   else
@@ -82,6 +103,7 @@ allocate_buffer (struct hurd_slab_space *space, size_t size, void **ptr)
       else
 	return 0;
     }
+#endif
 }
 
 /* Deallocate buffer BUFFER of size SIZE which was allocated for slab
@@ -93,10 +115,12 @@ deallocate_buffer (struct hurd_slab_space *space, void *buffer, size_t size)
     return space->deallocate_buffer (space->hook, buffer, size);
   else
     {
+#ifndef NO_MALLOC
       if (munmap (buffer, size) == -1)
 	return errno;
       else
 	return 0;
+#endif
     }
 }
 
@@ -311,6 +335,14 @@ hurd_slab_init (hurd_slab_space_t space, size_t size, size_t alignment,
 		hurd_slab_destructor_t destructor,
 		void *hook)
 {
+#ifdef NO_MALLOC
+  /* ALLOCATE_BUFFER and DEALLOCATE_BUFFER are mandary if NO_MALLOC is
+     defined.  */
+  assert (allocate_buffer && deallocate_buffer);
+  if (! allocate_buffer || ! deallocate_buffer)
+    return EINVAL;
+#endif
+
   error_t err;
 
   /* Initialize all members to zero by default.  */
@@ -347,6 +379,7 @@ hurd_slab_init (hurd_slab_space_t space, size_t size, size_t alignment,
 }
 
 
+#ifndef NO_MALLOC
 /* Create a new slab space with the given object size, alignment,
    constructor and destructor.  ALIGNMENT can be zero.  */
 error_t
@@ -377,6 +410,7 @@ hurd_slab_create (size_t size, size_t alignment,
   *r_space = space;
   return 0;
 }
+#endif
 
 
 /* Destroy all objects and the slab space SPACE.  Returns EBUSY if
@@ -412,6 +446,7 @@ hurd_slab_destroy (hurd_slab_space_t space)
 }
 
 
+#ifndef NO_MALLOC
 /* Destroy all objects and the slab space SPACE.  If there were no
    outstanding allocations free the slab space.  Returns EBUSY if
    there are still allocated objects in the slab space.  */
@@ -424,6 +459,7 @@ hurd_slab_free (hurd_slab_space_t space)
   free (space);
   return 0;
 }
+#endif
 
 
 /* Allocate a new object from the slab space SPACE.  */

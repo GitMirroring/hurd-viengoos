@@ -1,5 +1,5 @@
 /* slab.h - The GNU Hurd slab allocator interface.
-   Copyright (C) 2003, 2005 Free Software Foundation, Inc.
+   Copyright (C) 2003, 2005, 2009 Free Software Foundation, Inc.
    Written by Marcus Brinkmann <marcus@gnu.org>
 
    This file is part of the GNU Hurd.
@@ -24,7 +24,12 @@
 
 #include <errno.h>
 #include <stdbool.h>
-#include <pthread.h>
+
+#ifdef RM_INTERN
+# include "../viengoos/mutex.h"
+#else
+# include <pthread.h>
+#endif
 
 
 /* Allocate a buffer in *PTR of size SIZE which must be a power of 2
@@ -67,7 +72,11 @@ struct hurd_slab_space
   
   /* Protects this structure, along with all the slabs.  No need to
      delay initialization of this field.  */
+#ifdef RM_INTERN
+  ss_mutex_t lock;
+#else
   pthread_mutex_t lock;
+#endif
 
   /* The size and alignment of objects allocated using this slab
      space.  These to fields are used to calculate the final object
@@ -141,7 +150,9 @@ struct hurd_slab_space
    DEALLOCATE_BUFFER may be NULL in which case munmap is called.  CTOR
    and DTOR are the slabs object constructor and destructor,
    respectivly and may be NULL if not required.  HOOK is passed as the
-   first argument to the constructor and destructor.  */
+   first argument to the constructor and destructor.
+
+   This function is not available if compiled with NO_MALLOC.  */
 error_t hurd_slab_create (size_t size, size_t alignment,
 			  hurd_slab_allocate_buffer_t allocate_buffer,
 			  hurd_slab_deallocate_buffer_t deallocate_buffer,
@@ -153,10 +164,15 @@ error_t hurd_slab_create (size_t size, size_t alignment,
 /* Destroy all objects and the slab space SPACE.  If there were no
    outstanding allocations free the slab space.  Returns EBUSY if
    there are still allocated objects in the slab space.  The dual of
-   hurd_slab_create.  */
+   hurd_slab_create.
+
+   This function is not available if compiled with NO_MALLOC.  */
 error_t hurd_slab_free (hurd_slab_space_t space);
 
-/* Like hurd_slab_create, but does not allocate storage for the slab.  */
+/* Like hurd_slab_create, but does not allocate storage for the slab.
+
+   If compiled with NO_MALLOC, CONSTRUCTOR and DESTRUCTOR are
+   mandatory.  */
 error_t hurd_slab_init (hurd_slab_space_t space, size_t size, size_t alignment,
 			hurd_slab_allocate_buffer_t allocate_buffer,
 			hurd_slab_deallocate_buffer_t deallocate_buffer,

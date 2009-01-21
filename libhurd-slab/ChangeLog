@@ -1,3 +1,34 @@
+2009-01-22  Neal H. Walfield  <neal@gnu.org>
+
+	* Makefile.am (lib_LIBRARIES): Add libhurd-slab-kernel.a.
+	(AM_CPPFLAGS): Rename from this...
+	(libhurd_slab_a_CPPFLAGS): ... to this.
+	(AM_CFLAGS): Rename from this...
+	(libhurd_slab_a_CFLAGS): ... to this.
+	(libhurd_slab_kernel_a_CPPFLAGS): New variable.
+	(libhurd_slab_kernel_a_CFLAGS): Likewise.
+	(libhurd_slab_kernel_a_SOURCES): Likewise.
+	* slab.h [RM_INTERN]: Don't include <pthread.h>.  Include
+	"../viengoos/mutex.h".
+	(struct hurd_slab_space) [RM_INTERN]: Make LOCK an ss_mutex_t.
+	(hurd_slab_create): Update documentation.
+	(hurd_slab_free): Likewise.
+	(hurd_slab_init): Likewise.
+	* slab.c [NO_ALLOC]: Don't include <stdlib.h> or <sys/mman.h>.
+	[RM_INTERN]: Don't include <pthread.h>.  Include
+	"../viengoos/mutex.h".
+	(pthread_mutex_init) [RM_INTERN]: Define.
+	(pthread_mutex_destroy) [RM_INTERN]: Likewise.
+	(pthread_mutex_lock) [RM_INTERN]: Likewise.
+	(pthread_mutex_unlock) [RM_INTERN]: Likewise.
+	(getpagesize) [RM_INTERN]: Likewise.
+	(allocate_buffer) [NO_MALLOC]: Don't call mmap.
+	(deallocate_buffer) [NO_MALLOC]: Don't call munmap.
+	(hurd_slab_init) [NO_MALLOC]: Assert that ALLOCATE_BUFFER and
+	DEALLOCATE_BUFFER are not NULL.
+	(hurd_slab_create) [NO_MALLOC]: Don't define.
+	(hurd_slab_free): Likewise.
+
 2008-11-20  Neal H. Walfield  <neal@gnu.org>
 
 	* slab.h (hurd_slab_constructor_t): Improve documentation.

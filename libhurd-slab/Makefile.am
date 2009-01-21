@@ -20,12 +20,16 @@
 # 02111-1307 USA.
 
 if ! ENABLE_TESTS
-lib_LIBRARIES = libhurd-slab.a
+lib_LIBRARIES = libhurd-slab.a libhurd-slab-kernel.a
 endif
 
 includehurddir = $(includedir)/hurd
 includehurd_HEADERS = slab.h
 
-AM_CPPFLAGS = $(USER_CPPFLAGS)
-AM_CFLAGS = $(USER_CFLAGS)
+libhurd_slab_a_CPPFLAGS = $(USER_CPPFLAGS)
+libhurd_slab_a_CFLAGS = $(USER_CFLAGS)
 libhurd_slab_a_SOURCES = slab.h slab.c
+
+libhurd_slab_kernel_a_CPPFLAGS = $(KERNEL_CPPFLAGS) -DNO_MALLOC
+libhurd_slab_kernel_a_CFLAGS = $(KERNEL_CFLAGS)
+libhurd_slab_kernel_a_SOURCES = slab.h slab.c
