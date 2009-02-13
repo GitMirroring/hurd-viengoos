@@ -67,13 +67,13 @@ struct activation_frame
 #elif defined(__x86_64__)
   union
   {
-    uintptr_t regs[17];
+    uintptr_t regs[18];
     struct
     {
 #define AF_REGS_FMT                                            \
       "rsp: %p, rip: %p, rax: %p, rbx: %p, rcx: %p, rdx: %p, " \
       "rbp: %p, rsi: %p, rdi: %p, r8: %p, r9: %p, r10: %p, "   \
-      "r11: %p, r12: %p, r13: %p, r14: %p, r15: %p"
+      "r11: %p, r12: %p, r13: %p, r14: %p, r15: %p, rflags: %p"
 #define AF_REGS_PRINTF(activation_frame)       \
       (void *) activation_frame->rsp,          \
       (void *) activation_frame->rip,          \
@@ -91,18 +91,23 @@ struct activation_frame
       (void *) activation_frame->r12,          \
       (void *) activation_frame->r13,          \
       (void *) activation_frame->r14,          \
-      (void *) activation_frame->r15
+      (void *) activation_frame->r15,	       \
+      (void *) activation_frame->rflags
 
-      // XXX guess
-      uintptr_t rsp;
-      uintptr_t rip;
+
+      /* The registers common to x86 are laid out in the same
+	 order.  */
       uintptr_t rax;
-      uintptr_t rbx;
       uintptr_t rcx;
       uintptr_t rdx;
-      uintptr_t rbp;
-      uintptr_t rsi;
+      uintptr_t rflags;
+      uintptr_t rip;
+      uintptr_t rbx;
       uintptr_t rdi;
+      uintptr_t rsi;
+      uintptr_t rbp;
+      uintptr_t rsp;
+
       uintptr_t r8;
       uintptr_t r9;
       uintptr_t r10;
@@ -158,6 +163,7 @@ struct activation_frame
 #include <viengoos/cap.h>
 #include <viengoos/messenger.h>
 #include <setjmp.h>
+#include <assert.h>
 
 /* The user thread control block.  */
 struct hurd_utcb
@@ -189,13 +195,17 @@ struct hurd_utcb
   void *alternate_stack;
   bool alternate_stack_inuse;
 
-  vg_thread_id_t tid;
-
 #define UTCB_CANARY0 0xCA17A1
 #define UTCB_CANARY1 0xDEADB15D
   uintptr_t canary0;
   uintptr_t canary1;
+
+  struct hurd_utcb *self;
+  void *pthread;
+  uintptr_t err;
+  void *reent;
 };
+build_assert (offsetof (struct hurd_utcb, activation_stack) == 512);
 
 /* Return the calling thread's UTCB.  Threading libraries should set
    this to their own implementation once they are up and running.  */
@@ -305,20 +315,13 @@ extern void hurd_fault_catcher_register (struct hurd_fault_catcher *catcher);
 /* Unregister a fault catch handler.  */
 extern void hurd_fault_catcher_unregister (struct hurd_fault_catcher *catcher);
 
-static inline vg_thread_id_t
+extern inline vg_thread_id_t
 hurd_myself (void)
 {
-#ifdef USE_L4
-  /* XXX: Annoyingly, we need the tid before UTCB->TID is initialized.
-     This needs to be fixed, but for now...  */
-  return l4_myself ();
-#endif
   struct hurd_utcb *utcb = hurd_utcb ();
 
   assert (utcb);
-  assert (utcb->tid);
-
-  return utcb->tid;
+  return (uintptr_t) utcb;
 }
 
 #endif /* _HURD_THREAD_H */

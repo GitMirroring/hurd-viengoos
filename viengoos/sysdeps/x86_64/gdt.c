@@ -72,7 +72,6 @@ segdesc_init_stack (segdesc_t* s, int dpl)
 
   return;
 }
-
 
 /* gdt layout to allow syscall/sysret
    THE ORDER IS IMPORTANT! if you change here, change gdt_init and
@@ -126,9 +125,11 @@ gdt_init ()
   x86_64_star_set (SEGSEL_CODE_SYS, SEGSEL_STACK_SYS | SEG_PL_USER);
 
   /* set syscall entry point XXX TODO */
-  x86_64_wrmsr (X86_64_MSR_LSTAR, (uintptr_t)0/*&syscall_entry*/);
+  extern void syscall_entry (void);
+  x86_64_wrmsr (X86_64_MSR_LSTAR, (uintptr_t)&syscall_entry);
 
   /* set sfmask (on syscall, for any 1 bit in sfmask, the corresponding
      rfl bit is cleared to 0 */
+  /* We do not bother to disable interrupts on kernel entry.  */
   x86_64_wrmsr (X86_64_MSR_SFMASK, X86_64_RFL_IF);
 }

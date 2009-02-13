@@ -24,16 +24,38 @@
 #include "x86-64.h"
 
 /* set up the gdt. boot code. */
-void gdt_init ();
+void gdt_init (void);
 
 
+struct segment_selector
+{
+  union
+  {
+    struct
+    {
+      /* Requested privilege level.  */
+      uint16_t rpl: 2;
+      /* 0: GDT, 1: LDT.  */
+      uint16_t table_index: 1;
+      /* The index into either the GDT or the LDT.  */
+      uint16_t selector_index: 13;
+    };
+    uint16_t raw;
+  };
+};
+
+#define SEGMENT_SELECTOR(selector_index, table_index, rpl)	\
+  { { { (rpl), (table_index), (selector_index) } } }
+
 /* tightly related to gdt layout, see gdt.c */
-#define SEGSEL_NULL       0        /* invalid */
-#define SEGSEL_CODE_SYS   (1 << 3 | SEG_PL_KERNEL)
-#define SEGSEL_STACK_SYS  (2 << 3 | SEG_PL_KERNEL)
-#define SEGSEL_STACK_USER (3 << 3 | SEG_PL_USER)
-#define SEGSEL_CODE_USER  (4 << 3 | SEG_PL_USER)
+#define SEGSEL_NULL       0
+#define SEGSEL_CODE_SYS   ((1 << 3) | SEG_PL_KERNEL)
+#define SEGSEL_STACK_SYS  ((2 << 3) | SEG_PL_KERNEL)
+#define SEGSEL_STACK_USER ((3 << 3) | SEG_PL_USER)
+#define SEGSEL_CODE_USER  ((4 << 3) | SEG_PL_USER)
 #define SEGSEL_TSS        (5 << 3)
+/* We map the "user handle" to GS. */
+#define SEGSEL_GS  (SEGSEL_STACK_USER)
 
 
 /* The kernel and user privilege levels.  */

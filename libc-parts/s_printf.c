@@ -41,7 +41,7 @@ io_buffer_flush (struct io_buffer *buffer)
     return;
 
   // rm_write_send_nonblocking (VG_ADDR_VOID, VG_ADDR_VOID, *buffer, VG_ADDR_VOID);
-#ifdef USE_L4
+#if defined(USE_L4)
   l4_msg_tag_t tag = l4_niltag;
   l4_msg_tag_set_label (&tag, 2132);
 
@@ -62,6 +62,13 @@ io_buffer_flush (struct io_buffer *buffer)
 
   extern struct hurd_startup_data *__hurd_startup_data;      
   l4_send (__hurd_startup_data->rm);
+#elif defined(__x86_64)
+  asm volatile ("int $48\n\t"
+		:: "a"(buffer->len),
+		 "c"(buffer->chunk[0]),
+		 "d"(buffer->chunk[1]),
+		 "D"(buffer->chunk[2]),
+		 "S"(buffer->chunk[3]));
 #else
 # warning Not ported to this platform.
   assert (0);
@@ -348,8 +355,16 @@ s_cvprintf (int (*putchar) (int), const char *fmt, va_list ap)
 	    case 's':
 	      {
 		char *str = va_arg (ap, char *);
-		while (*str)
-		  putchar (*(str++));
+		if (! str)
+		  {
+		    putchar ('N');
+		    putchar ('U');
+		    putchar ('L');
+		    putchar ('L');
+		  }
+		else
+		  while (*str)
+		    putchar (*(str++));
 	      }
 	      p++;
 	      done = true;

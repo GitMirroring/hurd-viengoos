@@ -23,8 +23,8 @@ if ARCH_IA32
 endif
 if ARCH_X86_64
   arch=x86_64
-  arch_src := x86_64-output.c boot.S boot32.c boot64.c \
-	gdt.c tss.c idt.c pic.c timer.c
+  arch_src := x86_64-output.c boot.S boot32.c boot64.c crt0.S \
+	gdt.c tss.c idt.c pic.c timer-arch.c syscall.c thread-arch.c
 endif
 
 
@@ -33,7 +33,7 @@ endif
 SYSDEP_PATH = $(srcdir)/sysdeps/${arch} \
 	$(srcdir)/sysdeps/generic \
 	$(srcdir)
-VPATH = $(patsubst :foo,,$(foreach dir,$(SYSDEP_PATH) foo,$(dir):))
+VPATH = $(SYSDEP_PATH)
 
 bootdir = $(prefix)/boot
 if ! ENABLE_TESTS
@@ -68,15 +68,20 @@ viengoos_SOURCES =                              \
 	server.h server.c			\
 	pager.h pager.c				\
 	list.h					\
+	scheduler.c				\
+	bottom-half.h bottom-half.c		\
+	timer.c					\
 						\
 	output-vga.c output-serial.c		\
 	multiboot.h				\
+	vm.h vm.c				\
 						\
 	${arch_src}
 
 viengoos_LDADD =				\
 	../libhurd-btree/libhurd-btree-kernel.a	\
 	../libhurd-ihash/libhurd-ihash-kernel.a	\
+	../libhurd-slab/libhurd-slab-kernel.a	\
 	../libhurd-mm/libas-kernel.a		\
 	../libc-parts/libc-kernel.a		\
 	../libhurd-mm/libas-kernel.a		\

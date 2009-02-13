@@ -198,7 +198,7 @@ reclaim_from (struct activity *victim, int goal)
        ancestor->frames_pending_eviction += laundry_count;
      }));
 
-  debug (5, "Reclaimed from " OBJECT_NAME_FMT ": goal: %d; %d frames; "
+  debug (5, "Reclaimed from " OBJECT_NAME_FMT ": goal: %"PRIdPTR"d; %d frames; "
 	 DEBUG_BOLD ("%d in laundry, %d made available (%d discarded)") " "
 	 "(now: free: %d, avail: %d, laundry: %d)",
 	 OBJECT_NAME_PRINTF ((struct vg_object *) victim), goal,
@@ -473,7 +473,7 @@ pager_collect (int goal)
       assertx (victim_frames >= share,
 	       "%d < %d", victim_frames, share);
 
-      debug (5, "%d of %d pages available; "
+      debug (5, "%"PRIdPTR" of %d pages available; "
 	     DEBUG_BOLD ("Revoking from activity " OBJECT_NAME_FMT ", ")
 	     "%d/%d frames (pending eviction: %d/%d), share: %d, goal: %d",
 	     zalloc_memory + available_list_count (&available), memory_total,

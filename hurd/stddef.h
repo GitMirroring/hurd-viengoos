@@ -72,6 +72,18 @@ extern int output_debug;
 
 #endif /* do_debug.  */
 
+#define __need_vg_thread_id_t
+#include <viengoos/thread.h>
+#ifdef RM_INTERN
+# define HURD_MYSELF() ((vg_thread_id_t)0)
+#else
+# define HURD_MYSELF() \
+  ({									\
+    extern vg_thread_id_t hurd_myself (void);				\
+    hurd_myself ();							\
+   })
+#endif
+
 /* Print a debug message if DEBUG_COND is true.  */
 #define debug(level, fmt, ...)						\
   do									\
@@ -79,9 +91,10 @@ extern int output_debug;
       extern char *program_name;					\
       extern int S_PRINTF (const char *, ...);				\
       do_debug (level)							\
-        S_PRINTF ("%s (%x):%s:%d: " fmt "\n",				\
-		   program_name, 0, __func__, __LINE__,	\
-		   ##__VA_ARGS__);					\
+        S_PRINTF ("%s ("VG_THREAD_ID_FMT"):%s:%d:(%p): " fmt "\n",	\
+		  program_name, HURD_MYSELF (), __func__, __LINE__,	\
+		  __builtin_return_address (0),				\
+		  ##__VA_ARGS__);					\
     }									\
   while (0)
 
@@ -90,8 +103,11 @@ extern int output_debug;
 extern void __attribute__ ((__noreturn__, format (printf, 3, 4)))
   panic_ (const char *func, int line, const char *fmt, ...);
 
-#define panic(fmt, args...)			\
-  panic_(__func__, __LINE__, fmt, ##args)
+#define panic(fmt, args...)					\
+  ({								\
+    debug (0, "Caller: %p", __builtin_return_address (0));	\
+    panic_(__func__, __LINE__, fmt, ##args);			\
+  })
 
 #endif /* ! ASM  */
 
@@ -114,8 +130,8 @@ extern void __attribute__ ((__noreturn__, format (printf, 3, 4)))
 #define PAGE_MASK (~(PAGE_SIZE-1))
 
 #ifndef ASM
-#define likely(expr) __builtin_expect ((expr), 1)
-#define unlikely(expr) __builtin_expect ((expr), 0)
+#define likely(expr) __builtin_expect (!! (expr), 1)
+#define unlikely(expr) __builtin_expect (!! (expr), 0)
 #endif
 
 #endif	/* _HURD_STDDEF_H */

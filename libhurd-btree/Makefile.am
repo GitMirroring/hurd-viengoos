@@ -33,10 +33,7 @@ libhurd_btree_a_CFLAGS = $(USER_CFLAGS)
 endif
 libhurd_btree_a_SOURCES = btree.h btree.c
 
-if ENABLE_TESTS
-libhurd_btree_kernel_a_CPPFLAGS = $(CHECK_CPPFLAGS)
-libhurd_btree_kernel_a_CFLAGS = $(CHECK_CFLAGS)
-else
+if !ENABLE_TESTS
 libhurd_btree_kernel_a_CPPFLAGS = $(KERNEL_CPPFLAGS)
 libhurd_btree_kernel_a_CFLAGS = $(KERNEL_CFLAGS)
 endif

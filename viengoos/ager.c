@@ -18,9 +18,11 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#if 0
-#include <l4/space.h>
-#include <l4/schedule.h>
+#ifdef USE_L4
+# include <l4/space.h>
+# include <l4/schedule.h>
+#endif
+
 #include "mutex.h"
 
 #include <assert.h>
@@ -34,11 +36,13 @@
 #include "thread.h"
 #include "pager.h"
 #include "messenger.h"
+#include "timer.h"
+#include "scheduler.h"
 
 #define MIN(x,y) ((x) < (y) ? (x) : (y))
 #define MAX(x,y) ((x) > (y) ? (x) : (y))
 
-/* A frames has a single claimant.  When a frame is shared among
+/* A frame has a single claimant.  When a frame is shared among
    multiple activities, the first activity to access claims it (that
    is, that activity is accounted the frame).  To distribute the cost
    among all users, we charge a user proportional to the frequency of
@@ -296,11 +300,13 @@ update_stats (void)
 	  else
 	    free = 0;
 
-	  debug (5, "Period %d: " OBJECT_NAME_FMT ": alloced: %d of %d, "
-		 "priority: %d, weight: %d/%lld, prio group frames: %d, "
+	  debug (5, "Period %"PRIdPTR": " OBJECT_NAME_FMT ": "
+		 "alloced: %d of %"PRIdPTR", "
+		 "priority: %d, weight: %d/%"PRIdPTR", prio group frames: %d, "
 		 "claimed: %d, disowned: %d, "
-		 "share: %d, excess: %d, unused: %d, "
-		 "could steal: %d, could use: %d, free: %d, avail: %d",
+		 "share: %"PRIdPTR", excess: %"PRIdPTR", unused: %"PRIdPTR", "
+		 "could steal: %"PRIdPTR", could use: %"PRIdPTR", "
+		 "free: %"PRIdPTR", avail: %"PRIdPTR,
 		 period / FREQ,
 		 OBJECT_NAME_PRINTF ((struct vg_object *) activity),
 		 my_alloced, alloced, priority, my_weight, weight, frames,
@@ -348,7 +354,8 @@ update_stats (void)
 	  }
 
 	debug (5, "%d frames for %d activities with priority %d, "
-	       "total weight: %lld, alloced: %d, excess: %d",
+	       "total weight: %"PRIdPTR", alloced: %"PRIdPTR", "
+	       "excess: %"PRIdPTR,
 	       frames, activity_count, priority, weight,
 	       alloced, excess);
 
@@ -440,253 +447,182 @@ update_stats (void)
 
 
 void
-ager_loop (void)
+ager (void)
 {
-  debug (3, "Ager loop running");
+  struct object_desc *desc;
+  struct vg_object *object;
 
-  /* 250 ms (=> ~4Hz).  */
-  l4_time_t timeout = l4_time_period (1 << 18);
+  int shared_unmapped = 0;
+
+  int became_inactive = 0;
+  int became_active = 0;
+  int active = 0;
+  int inactive = 0;
+
+  ss_mutex_lock (&kernel_lock);
+  profile_start ((uintptr_t) &ager_loop, "ager", NULL);
 
   int frames = (last_frame - first_frame + PAGESIZE) / PAGESIZE;
-
-  for (;;)
+  int frame;
+  for (frame = 0; frame < frames; frame ++)
     {
-      int frame = 0;
+      bool also_unmap = false;
 
-#define BATCH_SIZE (L4_NUM_MRS / 2)
-      struct object_desc *descs[BATCH_SIZE];
-      struct vg_object *objects[BATCH_SIZE];
-      l4_fpage_t fpages[BATCH_SIZE];
+      object = NULL;
+      desc = &object_descs[frame];
 
-      bool also_unmap;
+      if (! desc->live)
+	/* The object is not live.  */
+	continue;
+      if (desc->eviction_candidate)
+	/* Eviction candidates are unmapped.  Don't waste our
+	   time.  */
+	continue;
 
-      int shared_unmapped = 0;
+      assertx (desc->activity,
+	       "OID: " VG_OID_FMT " (%s), age: %d",
+	       VG_OID_PRINTF (desc->oid), vg_cap_type_string (desc->type),
+	       desc->age);
 
-      /* We try to batch calls to l4_unmap, hence the acrobatics.  */
+      object = object_desc_to_object (desc);
 
-      /* Grab a batch of live objects starting with object I.  */
-      int grab (void)
-      {
-	also_unmap = false;
-
-	int count;
-	for (count = 0; frame < frames && count < BATCH_SIZE; frame ++)
-	  {
-	    struct object_desc *desc = &object_descs[frame];
-
-	    if (! desc->live)
-	      /* The object is not live.  */
-	      continue;
-	    if (desc->eviction_candidate)
-	      /* Eviction candidates are unmapped.  Don't waste our
-		 time.  */
-	      continue;
-
-	    assertx (desc->activity,
-		     "OID: " VG_OID_FMT " (%s), age: %d",
-		     VG_OID_PRINTF (desc->oid), vg_cap_type_string (desc->type),
-		     desc->age);
-
-	    descs[count] = desc;
-	    objects[count] = object_desc_to_object (desc);
-
-	    fpages[count] = l4_fpage ((uintptr_t) objects[count], PAGESIZE);
-
-	    if (period % FREQ == 0 && desc->shared)
-	      /* We periodically unmap shared frames and mark them as
-		 floating.  See above for details.  */
-	      {
-		if (desc->type == vg_cap_page)
-		  /* We only unmap the object if it is a page.  No
-		     other objects are actually mapped to users.  */
-		  {
-		    also_unmap = true;
-		    shared_unmapped ++;
-		  }
-		desc->mapped = false;
-		desc->floating = true;
-	      }
-
-	    count ++;
-	  }
-
-	return count;
-      }
-
-      int became_inactive = 0;
-      int became_active = 0;
-      int active = 0;
-      int inactive = 0;
-
-      while (frame < frames)
+      if (period % FREQ == 0 && desc->shared)
+	/* We periodically unmap shared frames and mark them as
+	   floating.  See above for details.  */
 	{
+	  if (desc->type == vg_cap_page)
+	    /* We only unmap the object if it is a page.  No
+	       other objects are actually mapped to users.  */
+	    {
+	      also_unmap = true;
+	      shared_unmapped ++;
+	    }
+	  desc->floating = true;
+	}
+
+      /* Update the status bits.  If ALSO_UNMAP is true, also unmap
+	 the object.  */
+      vm_object_revoke (desc, also_unmap ? MEM_RWX : 0);
+
+      int dirty = desc->recently_dirty;
+      desc->recently_dirty = 0;
+      int referenced = desc->recently_referenced;
+      desc->recently_referenced = 0;
+
+      if (dirty)
+	debug (5, "%p is dirty", object_desc_to_object (desc));
+
+      if (dirty)
+	/* Dirty implies referenced.  */
+	assert (referenced);
+
+      if (object_active (desc))
+	/* The object was active.  */
+	{
+	  assert (desc->activity);
+	  assert (desc->age);
+
+	  object_age (desc, referenced);
+
+	  if (! object_active (desc))
+	    /* The object has become inactive and needs to be
+	       moved.  */
+	    {
+	      ACTIVITY_STATS (desc->activity)->became_inactive ++;
+
+	      became_inactive ++;
+	      inactive ++;
+
+	      /* Detach from active list and reattach to
+		 inactive list.  */
+	      int priority = desc->policy.priority;
+	      activity_list_unlink
+		(&desc->activity->frames[priority].active, desc);
+	      activity_list_enqueue
+		(&desc->activity->frames[priority].inactive, desc);
+	    }
+	  else
+	    {
+	      ACTIVITY_STATS (desc->activity)->active ++;
+	      active ++;
+	    }
+	}
+      else
+	/* The object was inactive.  */
+	{
+	  object_age (desc, referenced);
+
+	  if (referenced)
+	    /* The object has become active.  */
+	    {
+	      ACTIVITY_STATS (desc->activity)->became_active ++;
+
+	      became_active ++;
+	      active ++;
+
+	      /* Detach from inactive list and reattach to the
+		 active list.  */
+	      int priority = desc->policy.priority;
+	      activity_list_unlink
+		(&desc->activity->frames[priority].inactive, desc);
+	      activity_list_enqueue
+		(&desc->activity->frames[priority].active, desc);
+
+	      desc->dirty |= dirty;
+	    }
+	  else
+	    inactive ++;
+	}
+
+      if (desc->dirty && ! desc->policy.discardable)
+	ACTIVITY_STATS (desc->activity)->dirty ++;
+      else
+	ACTIVITY_STATS (desc->activity)->clean ++;
+    }
+
+  profile_end ((uintptr_t) &ager_loop);
+  ss_mutex_unlock (&kernel_lock);
+
+  /* Update statistics every two seconds.  */
+  if (period % FREQ == 0)
+    {
+      update_stats ();
+
+      do_debug (1)
+	{
+	  /* Make the print atomic.  */
 	  ss_mutex_lock (&kernel_lock);
-	  profile_start ((uintptr_t) &ager_loop, "ager", NULL);
-
-	  int count = grab ();
-	  if (count == 0)
-	    {
-	      profile_end ((uintptr_t) &ager_loop);
-	      ss_mutex_unlock (&kernel_lock);
-	      break;
-	    }
-
-	  /* Get the status bits for the COUNT objects.  First, we do
-	     a flush.  The fpages all have no access bits set so this
-	     does not change any mappings and we get the status bits
-	     for users as well as ourselves.  Then, if needed, do an
-	     unmap.  This is used to unmap any shared mappings but
-	     only unmaps from users, not from us.
-
-	     If we were to do this at the same time, we would also
-	     change our own mappings.  This is a pain.  Although
-	     sigma0 would map them back for the root task's first
-	     thread, it does not for subsequent threads.  Moreover, we
-	     would have to access the pages at fault time to ensure
-	     that they are mapped, which is just ugly.  */
-	  profile_start ((uintptr_t) &ager_loop + 1, "l4_unmap", NULL);
-	  l4_flush_fpages (count, fpages);
-	  if (also_unmap)
-	    {
-	      int i;
-	      int j = 0;
-	      l4_fpage_t unmap[count];
-	      for (i = 0; i < count; i ++)
-		if (descs[i]->shared && descs[i]->type == vg_cap_page)
-		  unmap[j ++]
-		    = l4_fpage_add_rights (fpages[i],
-					   L4_FPAGE_FULLY_ACCESSIBLE);
-	      assert (j > 0);
-
-	      l4_unmap_fpages (j, unmap);
-
-	      /* Bitwise or the status bits.  */
-	      j = 0;
-	      for (i = 0; i < count; i ++)
-		if (descs[i]->shared && descs[i]->type == vg_cap_page)
-		  fpages[i] = l4_fpage_add_rights (fpages[i],
-						   l4_rights (unmap[j ++]));
-	    }
-	  profile_end ((uintptr_t) &ager_loop + 1);
-
-	  int i;
-	  for (i = 0; i < count; i ++)
-	    {
-	      struct object_desc *desc = descs[i];
-	      l4_fpage_t fpage = fpages[i];
-
-	      assert (l4_address (fpage)
-		      == (uintptr_t) object_desc_to_object (desc));
-
-	      uintptr_t rights = l4_rights (fpage);
-	      int dirty = !!(rights & L4_FPAGE_WRITABLE);
-	      int referenced = !!(rights & L4_FPAGE_READABLE);
-	      if (dirty)
-		debug (5, "%p is dirty", object_desc_to_object (desc));
-
-	      desc->user_dirty |= dirty;
-	      desc->user_referenced |= referenced;
-
-	      if (dirty)
-		/* Dirty implies referenced.  */
-		assert (referenced);
-
-	      if (object_active (desc))
-		/* The object was active.  */
-		{
-		  assert (desc->activity);
-		  assert (desc->age);
-
-		  desc->dirty |= dirty;
-
-		  object_age (desc, referenced);
-
-		  if (! object_active (desc))
-		    /* The object has become inactive and needs to be
-		       moved.  */
-		    {
-		      ACTIVITY_STATS (desc->activity)->became_inactive ++;
-
-		      became_inactive ++;
-		      inactive ++;
-
-		      /* Detach from active list and reattach to
-			 inactive list.  */
-		      int priority = desc->policy.priority;
-		      activity_list_unlink
-			(&desc->activity->frames[priority].active, desc);
-		      activity_list_enqueue
-			(&desc->activity->frames[priority].inactive, desc);
-		    }
-		  else
-		    {
-		      ACTIVITY_STATS (desc->activity)->active ++;
-		      active ++;
-		    }
-		}
-	      else
-		/* The object was inactive.  */
-		{
-		  object_age (desc, referenced);
-
-		  if (referenced)
-		    /* The object has become active.  */
-		    {
-		      ACTIVITY_STATS (desc->activity)->became_active ++;
-
-		      became_active ++;
-		      active ++;
-
-		      /* Detach from inactive list and reattach to the
-			 active list.  */
-		      int priority = desc->policy.priority;
-		      activity_list_unlink
-			(&desc->activity->frames[priority].inactive, desc);
-		      activity_list_enqueue
-			(&desc->activity->frames[priority].active, desc);
-
-		      desc->dirty |= dirty;
-		    }
-		  else
-		    inactive ++;
-		}
-
-	      if (desc->dirty && ! desc->policy.discardable)
-		ACTIVITY_STATS (desc->activity)->dirty ++;
-	      else
-		ACTIVITY_STATS (desc->activity)->clean ++;
-	    }
-
-	  profile_end ((uintptr_t) &ager_loop);
+	  int a = zalloc_memory + available_list_count (&available);
+	  debug (0, "%"PRIdPTR": %d of %d (%d%%) free; laundry: %d; "
+		 "%d active (%d new); %d inactive (%d new), "
+		 "%d shared unmapped",
+		 period / FREQ,
+		 a, memory_total, (a * 100) / memory_total,
+		 laundry_list_count (&laundry),
+		 active, became_active, inactive, became_inactive,
+		 shared_unmapped);
 	  ss_mutex_unlock (&kernel_lock);
 	}
-
-      /* Update statistics every two seconds.  */
-      if (period % FREQ == 0)
-	{
-	  update_stats ();
-
-	  do_debug (1)
-	    {
-	      /* Make the print atomic.  */
-	      ss_mutex_lock (&kernel_lock);
-	      int a = zalloc_memory + available_list_count (&available);
-	      debug (0, "%d: %d of %d (%d%%) free; laundry: %d; "
-		     "%d active (%d new); %d inactive (%d new), "
-		     "%d shared unmapped",
-		     period / FREQ,
-		     a, memory_total, (a * 100) / memory_total,
-		     laundry_list_count (&laundry),
-		     active, became_active, inactive, became_inactive,
-		     shared_unmapped);
-	      ss_mutex_unlock (&kernel_lock);
-	    }
-	}
-      period ++;
-
-      /* Wait TIMEOUT or until we are interrupted by the main
-	 thread.  */
-      l4_receive_timeout (viengoos_tid, timeout);
     }
+  period ++;
 }
-#endif
+
+void
+ager_run (struct timer *timer)
+{
+  ager ();
+
+  timer->expire = time_data.ns_since_boot + 250 * 1000 * 1000;
+  timer_register (timer);
+}
+
+static struct timer ager_timer;
+
+void
+ager_bootstrap (void)
+{
+  ager_timer.expire = time_data.ns_since_boot + 250 * 1000 * 1000;
+  ager_timer.callback = ager_run;
+
+  timer_register (&ager_timer);
+}

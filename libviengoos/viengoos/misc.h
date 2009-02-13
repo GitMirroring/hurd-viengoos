@@ -105,7 +105,11 @@ struct io_buffer
 {
   /* The length.  */
   unsigned char len;
-  char data[(L4_NUM_BRS - 2) * sizeof (uintptr_t)];
+  union
+  {
+    uintptr_t chunk[4];
+    char data[sizeof (uintptr_t) * 4];
+  };
 };
 
 /* Echo the character CHR on the manager console.  */

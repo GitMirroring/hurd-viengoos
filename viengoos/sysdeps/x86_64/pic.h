@@ -41,6 +41,6 @@ void irq_ack (int irq_no);
 
 
 /* called by the idt handler to ask the pic to handle an interrupt */
-void pic_handle_irq (trapframe_t*);
+void pic_handle_irq (struct interrupt_context *context);
 
 #endif

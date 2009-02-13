@@ -22,7 +22,10 @@
 #ifndef _ASSERT_H
 #define _ASSERT_H 1
 
+#include <viengoos/debugger.h>
 #include <hurd/stddef.h>
+#include <stdint.h>
+#include <inttypes.h>
 
 /* The build assert functions are taken from gnulib's
    http://git.sv.gnu.org/gitweb/?p=gnulib.git;a=blob_plain;f=lib/verify.h
@@ -68,10 +71,9 @@ template <int w>
     									\
     if (! (__ax_expr))							\
       {									\
-	S_PRINTF ("%s (%x):%s:%s:%d: %s failed",			\
-		  program_name, 0,					\
-		  __FILE__, __func__, __LINE__,				\
-		  #__ax_expr);						\
+	S_PRINTF ("%s:%s:%s:%d (%p): %s failed",			\
+		  program_name, __FILE__, __func__, __LINE__,		\
+		  __builtin_return_address (0), #__ax_expr);		\
 	if ((__ax_fmt) && *(__ax_fmt))					\
 	  {								\
 	    S_PRINTF (": " __ax_fmt, ##__VA_ARGS__);			\
@@ -83,6 +85,8 @@ template <int w>
 									\
 	for (;;)							\
 	  {								\
+	    vg_debugger ();						\
+									\
 	    extern void _exit (int);					\
 	    _exit(128);							\
 	  }								\

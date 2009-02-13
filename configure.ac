@@ -243,15 +243,15 @@ AC_ARG_ENABLE([runtime-checks],
 case $ac_cv_runtime_checks in
      3)
        CPP_CHECKS=""
-       C_CHECKS="-fstack-protector-all"
+       C_CHECKS="-fstack-protector-all -fno-omit-frame-pointer"
        ;;
      yes | 2)
        CPP_CHECKS="-DNCHECK"
-       C_CHECKS="-fstack-protector-all"
+       C_CHECKS="-fstack-protector-all -fno-omit-frame-pointer"
        ;;
      1)
        CPP_CHECKS="-DNCHECK -DNDEBUG"
-       C_CHECKS="-Wno-unused-variable -fstack-protector-all"
+       C_CHECKS="-Wno-unused-variable -fstack-protector-all -fno-omit-frame-pointer"
        ;;
      no | 0)
        CPP_CHECKS="-DNCHECK -DNDEBUG -DDEBUG_ELIDE=1"
@@ -278,7 +278,7 @@ USER_LDFLAGS="-u_start -e_start"
 KERNEL_CPPFLAGS="\
 	$CPP_CHECKS $USE_L4 \
 	-D_GNU_SOURCE -DRM_INTERN \
-	-I${ABS_SRCDIR}/libc-parts"
+	-I${ABS_SRCDIR}/libc-parts -I${ABS_BUILDDIR}/viengoos"
 KERNEL_CFLAGS="-std=gnu99 -Wall -g -O2 $libc_cv_gnu89_inline $C_CHECKS"
 
 # It is debatable whether these should really contain the libc-parts' include
@@ -299,6 +299,7 @@ fi
 # XXX move to x86_64-specific file?
 if test $arch_x86_64 != false
 then
+  USER_CFLAGS="$USER_CFLAGS -mno-red-zone"
   KERNEL_CFLAGS="$KERNEL_CFLAGS -mno-red-zone -mcmodel=kernel"
   AC_CHECK_TOOL([OBJCOPY], [objcopy], :)
 fi

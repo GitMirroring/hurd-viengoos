@@ -21,10 +21,12 @@
 #ifndef X86_64_PAGE_TABLES_H
 #define X86_64_PAGE_TABLES_H	1
 
-#include <hurd/stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <inttypes.h>
 #include <assert.h>
+
+#include "vm.h"
 
 struct pte
 {
@@ -67,23 +69,79 @@ struct pte
     uint64_t raw;
   };
 };
-#define PTE_VOID { { .raw = 0 } }
-
 build_assert (sizeof (struct pte) == sizeof (uint64_t));
+
+#define PTE_VOID { { .raw = 0 } }
+#define PTE_ADDRESS(pte) (((uint64_t) (pte).page) << PAGESIZE_LOG2)
+#define PTE_ADDRESS_SET(ptep, addr)		\
+  ({						\
+    uint64_t __addr = (addr);			\
+    (ptep)->page = __addr >> PAGESIZE_LOG2;	\
+  })
+#define PTE_ACCESS(pte)				\
+  (MEM_READABLE					\
+   | ((pte).writable ? MEM_WRITABLE : 0)	\
+   | ((pte).nx ? 0 : MEM_EXECUTABLE))
+#define PTE_ACCESS_SET(pte, access)		\
+  ({						\
+    assert ((access & MEM_READABLE));		\
+    pte.writable = !! (access & MEM_WRITABLE);	\
+    pte.nx = ! (access & MEM_EXECUTABLE);	\
+  })
+
+#define PTE_ACCESS_FMT	"%c%c%c"
+#define PTE_ACCESS_PRINTF(access)		\
+  ((access) & MEM_READABLE) ? 'r' : '-',	\
+  ((access) & MEM_WRITABLE) ? 'w' : '-',	\
+  ((access) & MEM_EXECUTABLE) ? 'x' : '-'
+
+#define PTE_FMT					\
+  "{ %"PRIxPTR":%c " PTE_ACCESS_FMT " %c%c%c %c%c %c%c }"
+#define PTE_PRINTF(pte)							\
+  (((uint64_t) (pte).page) << PAGESIZE_LOG2),				\
+  (pte).present ? 'P' : '-',						\
+  PTE_ACCESS_PRINTF ((pte).present ? PTE_ACCESS ((pte)) : 0),		\
+  !(pte).present ? '-' : ((pte).user_accessible ? 'U' : 'K'),		\
+  !(pte).present ? '-' : ((pte).global ? 'G' : 'L'),			\
+  !(pte).present ? '-' : ((pte).super_page ? 'S' : '4'),		\
+  !(pte).present ? '-' : ((pte).writethrough ? 'T' : '-'),		\
+  !(pte).present ? '-' : ((pte).cache_disable ? 'D' : '-'),		\
+  !(pte).present ? '-' : ((pte).accessed ? 'A' : '-'),			\
+  !(pte).present ? '-' : ((pte).dirty ? 'D' : '-')
+
 
 #define PTES 512
 struct page_table
 {
-  struct pte entry[PTES];
-} __attribute__ ((aligned (4096)));
+  union
+  {
+    struct
+    {
+      uint64_t __padding0: 52;
+      /* The number of present entries in this page table.  This
+	 overlaps with the first pte table entry's top available
+	 field.  */
+      uint64_t allocated: 11;
 
+      uint64_t __padding: 1;
+    };
+    struct pte entry[PTES];
+  };
+} __attribute__ ((aligned (4096)));
 build_assert (sizeof (struct page_table) == PAGESIZE);
 
-#define PTE_READABLE (1 << 0)
-#define PTE_WRITABLE (1 << 1)
-#define PTE_EXECUTABLE (1 << 2)
-#define PTE_RW (PTE_READABLE|PTE_WRITABLE)
-#define PTE_RWX (PTE_RW|PTE_EXECUTABLE)
+#define PT_SET(pt, idx, pte)			\
+  ({						\
+    int allocated = 0;				\
+    if ((idx) == 0)				\
+      allocated = (pt)->allocated;		\
+						\
+    (pt)->entry[(idx)] = (pte);			\
+						\
+    if ((idx) == 0)				\
+      (pt)->allocated = allocated;		\
+  })
+
 
 /* Return a PML4E.  */
 static inline struct pte
@@ -99,16 +157,17 @@ pml4e (uint64_t address, bool user_accessible, int access)
 
   pte.user_accessible = user_accessible;
 
-  assert ((access & PTE_READABLE));
-  pte.writable = access & PTE_WRITABLE;
-  pte.nx = ! (access & PTE_EXECUTABLE);
+  assert ((access & MEM_READABLE));
+  pte.writable = !! (access & MEM_WRITABLE);
+  pte.nx = ! (access & MEM_EXECUTABLE);
 
   return pte;
 }
 
 /* Return a PDPE.  */
 static inline struct pte
-pdpe (uint64_t address, bool user_accessible, int access, bool super_page)
+pdpe (uint64_t address, bool user_accessible, int access,
+      bool super_page, bool global)
 {
   struct pte pte = pml4e (address, user_accessible, access);
 
@@ -118,14 +177,19 @@ pdpe (uint64_t address, bool user_accessible, int access, bool super_page)
       assert ((address & ((UINT64_C (1) << 30) - 1)) == 0);
 
       pte.super_page = 1;
+
+      pte.global = global;
     }
+  else
+    assert (! global);
 
   return pte;
 }
 
 /* Return a PDE.  */
 static inline struct pte
-pde (uint64_t address, bool user_accessible, int access, bool super_page)
+pde (uint64_t address, bool user_accessible, int access,
+     bool super_page, bool global)
 {
   struct pte pte = pml4e (address, user_accessible, access);
 
@@ -135,7 +199,11 @@ pde (uint64_t address, bool user_accessible, int access, bool super_page)
       assert ((address & ((UINT64_C (1) << 21) - 1)) == 0);
 
       pte.super_page = 1;
+
+      pte.global = global;
     }
+  else
+    assert (! global);
 
   return pte;
 }
@@ -171,30 +239,36 @@ struct addr
 
 build_assert (sizeof (struct addr) == sizeof (uint64_t));
 
-#define ADDR_PAGE_OFFSET(__addr)		\
-  ({						\
-    struct addr addr = { { .raw = __addr } };	\
-    addr.offset;				\
+#define ADDR_PAGE_OFFSET(__addr)			\
+  ({							\
+    struct addr ___addr = { { .raw = (__addr) } };	\
+    ___addr.page_offset;				\
   })
-#define ADDR_PT_INDEX(__addr)			\
-  ({						\
-    struct addr addr = { { .raw = __addr } };	\
-    addr.pt_index;				\
+#define ADDR_PT_INDEX(__addr)				\
+  ({							\
+    struct addr ___addr = { { .raw = (__addr) } };	\
+    ___addr.pt_index;					\
   })
-#define ADDR_PD_INDEX(__addr)			\
-  ({						\
-    struct addr addr = { { .raw = __addr } };	\
-    addr.pd_index;				\
+#define ADDR_PD_INDEX(__addr)				\
+  ({							\
+    struct addr ___addr = { { .raw = (__addr) } };	\
+    ___addr.pd_index;					\
   })
-#define ADDR_PDP_INDEX(__addr)			\
-  ({						\
-    struct addr addr = { { .raw = __addr } };	\
-    addr.pdp_index;				\
+#define ADDR_PDP_INDEX(__addr)				\
+  ({							\
+    struct addr ___addr = { { .raw = (__addr) } };	\
+    ___addr.pdp_index;					\
   })
-#define ADDR_PML4_INDEX(__addr)			\
-  ({						\
-    struct addr addr = { { .raw = __addr } };	\
-    addr.pml4_index;				\
+#define ADDR_PML4_INDEX(__addr)				\
+  ({							\
+    struct addr ___addr = { { .raw = (__addr) } };	\
+    ___addr.pml4_index;					\
+  })
+
+#define pte_shootdown(addr)				\
+  ({							\
+    uint64_t __addr = (addr);				\
+    asm volatile ("invlpg (%0)" :: "r" (__addr));	\
   })
 
 #endif  /* X86_64_PAGE_TABLES_H */

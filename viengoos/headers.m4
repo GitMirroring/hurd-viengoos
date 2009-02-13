@@ -12,6 +12,11 @@
 
 # AC_CONFIG_LINKS([])
 
+AC_CONFIG_LINKS([
+  viengoos/sys.h:viengoos/sysdeps/${arch}/sys.h
+  viengoos/x86-64.h:viengoos/sysdeps/${arch}/x86-64.h
+])
+
 AC_CONFIG_COMMANDS_POST([
   mkdir -p sysroot/lib viengoos &&
   ln -sf ../../viengoos/libhurd-cap.a sysroot/lib/ &&

@@ -22,11 +22,24 @@
 
 	.text
 
+#ifdef __x86_64
+# define WS 8
+#else
+# define WS 4
+#endif
+
+#define CONCAT(a, b) a##b
+#ifdef __x86_64
+# define R(reg) CONCAT(%r, reg)
+#else
+# define R(reg) CONCAT(%e, reg)
+#endif
+
 /* Offsets into a struct vg_utcb.  */
-#define UTCB_MODE (0*4)
-#define UTCB_SAVED_IP (1*4)
-#define UTCB_SAVED_SP (2*4)
-#define UTCB_ACTIVATION_FRAME_STACK (512 + 0*4)
+#define UTCB_MODE (0*WS)
+#define UTCB_SAVED_IP (1*WS)
+#define UTCB_SAVED_SP (2*WS)
+#define UTCB_ACTIVATION_FRAME_STACK (512 + 0*WS)
 
 /* The bits of the mode word.  */
 #define ACTIVATED_MODE_BIT 0
@@ -34,18 +47,31 @@
 #define INTERRUPT_IN_TRANSITION_BIT 2
 
 /* Offsets into a struct activation_frame.  */
-#define AF_SAVED_EAX 0
-#define AF_SAVED_ECX 4
-#define AF_SAVED_EDX 8
-#define AF_SAVED_FLAGS 12
-#define AF_SAVED_IP 16
-#define AF_SAVED_EBX 20
-#define AF_SAVED_EDI 24
-#define AF_SAVED_ESI 28
-#define AF_SAVED_EBP 32
-#define AF_SAVED_ESP 36
-#define AF_NORMAL_MODE_STACK 40
-#define AF_NEXT 44
+#define AF_SAVED_AX (0)
+#define AF_SAVED_CX (1*WS)
+#define AF_SAVED_DX (2*WS)
+#define AF_SAVED_FLAGS (3*WS)
+#define AF_SAVED_IP (4*WS)
+#define AF_SAVED_BX (5*WS)
+#define AF_SAVED_DI (6*WS)
+#define AF_SAVED_SI (7*WS)
+#define AF_SAVED_BP (8*WS)
+#define AF_SAVED_SP (9*WS)
+#ifndef __x86_64
+# define AF_SAVED_REGS_END (AF_SAVED_SP + WS)
+#else
+# define AF_SAVED_8 (10*WS)
+# define AF_SAVED_9 (11*WS)
+# define AF_SAVED_10 (12*WS)
+# define AF_SAVED_11 (13*WS)
+# define AF_SAVED_12 (14*WS)
+# define AF_SAVED_13 (15*WS)
+# define AF_SAVED_14 (16*WS)
+# define AF_SAVED_15 (17*WS)
+# define AF_SAVED_REGS_END (AF_SAVED_15 + WS)
+#endif
+#define AF_NORMAL_MODE_STACK AF_SAVED_REGS_END
+#define AF_NEXT (AF_NORMAL_MODE_STACK + WS)
 
 	/* Handle an activation.  */
 	.globl	hurd_activation_handler_entry, _hurd_activation_handler_entry
@@ -55,24 +81,50 @@ _hurd_activation_handler_entry:
 	/* How we will use the stack:
 
 	    relative to entry sp
-	     |  relative to sp after saving the register file.
-	     |  |
-	     v  v
-	    +0 +24 pointer to utcb
-	    -4 +20 entry eflags
-	    -8 +16 entry edx
-	   -12 +12 saved eax                     \
-	   -16  +8 saved ecx                      \  save
-	   -20  +4 saved flags                    /  area
-	   -24  +0 saved edx                     /
-	 */
+	     |
+	     |
+	     v 
+	    +0      pointer to utcb
+	    -1*WS   entry eflags
+	    -2*WS   entry edx
+	    -3*WS   start of save area
 
-	/* %ESP points to the top of the UTCB.  If the interrupt in
+	  The save area contains the caller saved registers.
+
+	  According to the i386 ABI:
+
+	    - caller saved registers are: eax, ecx, edx
+	    - callee saved registers are: ebp, ebx, esi, edi
+
+          x86-64:
+
+	    - caller saved registers are: rax, rcx, rdx, rdi, rsi, r8 - r11
+	    - callee saved registers are: rbp, rbx, r12, r13, r14, r15
+	 */
+#define SAVE_AREA_UTCB (WS+SAVE_AREA_ENTRY_FLAGS)
+#define SAVE_AREA_ENTRY_FLAGS (WS+SAVE_AREA_ENTRY_DX)
+#ifdef __x86_64
+# define SAVE_AREA_ENTRY_DX (10*WS)
+# define SAVE_AREA_11 (9*WS)
+# define SAVE_AREA_10 (8*WS)
+# define SAVE_AREA_9 (7*WS)
+# define SAVE_AREA_8 (6*WS)
+# define SAVE_AREA_SI (5*WS)
+# define SAVE_AREA_DI (4*WS)
+#else
+# define SAVE_AREA_ENTRY_DX (4*WS)
+#endif
+#define SAVE_AREA_AX (3*WS)
+#define SAVE_AREA_CX (2*WS)
+#define SAVE_AREA_FLAGS (1*WS)
+#define SAVE_AREA_DX (0*WS)
+	
+	/* SP points to the top of the UTCB.  If the interrupt-in-
 	transition flag is not set, then we need to save the
 	caller-saved registers.  Otherwise, we were interrupted while
 	returning to normal mode and the the saved state, not our
-	registers, reflects the real user state (see big comment below
-	for more information).  */
+	registers, reflects the user state that we want to return to
+	(see big comment below for more information).  */
 
 	/* Save the eflags before we do *anything*.  */
 	pushf
@@ -81,62 +133,72 @@ _hurd_activation_handler_entry:
 	set.  Free up a register and make it a pointer to the UTCB.
 	Recall: we stashed a pointer to the UTCB at the word following
 	the botton of the stack.  */
-	pushl %edx
-	mov 8(%esp), %edx
+	push R(dx)
+	mov 2*WS(R(SP)), R(dx)
 	
-	bt $INTERRUPT_IN_TRANSITION_BIT, UTCB_MODE(%edx)
+	bt $INTERRUPT_IN_TRANSITION_BIT, UTCB_MODE(R(dx))
 	jc skip_save
 
-	/* Nope; we need to save the current EAX and ECX and copy the
+	/* Nope; we need to save some of the regsiter state to the
+	save area.   current EAX and ECX and copy the
 	entry eflags and EDX into the save area.  */
 
-	pushl %eax
-	pushl %ecx
-	/* entry eflags.  */
-	mov 12(%esp), %eax
-	pushl %eax
-	/* entry edx.  */
-	mov 12(%esp), %eax
-	pushl %eax
+#ifdef __x86_64
+	push R(11)
+	push R(10)
+	push R(9)
+	push R(8)
+	push R(si)
+	push R(di)
+#endif
+
+	push R(ax)
+	push R(cx)
+
+	/* Copy the entry flags.  */
+	push (SAVE_AREA_ENTRY_FLAGS-2*WS)(R(sp))
+	/* Copy the entry dx.  */
+	push (SAVE_AREA_ENTRY_DX-WS)(R(sp))
 
 	jmp after_adjust
 	
 skip_save:
 	/* We don't save the entry registers but use the saved values.
 	Adjust the stack pointer to point to the start of the save area.  */
-	sub $16, %esp
+	sub $(SAVE_AREA_ENTRY_DX), R(sp)
 
 after_adjust:	
 	
-	/* We are going to call the activation handler.  According to
-	the i386 ABI:
+	/* Call the activation handler.
 
-	  - caller saved registers are: eax, ecx, edx
-	  - callee saved registers are: ebp, ebx, esi, edi
+	The only caller saved value that we care about is our pointer
+	to the UTCB, which is in dx.  Save it.  */
 
-	We've already saved the original eax, ecx and edx.  The
-	function will preserve the rest.
+	push R(dx)
 
-	The only value we care about is our pointer to the UTCB (which
-	is in edx) and which we can save on the stack.  */
-	pushl %edx
 
 	/* The activation handler function takes a single argument:
 	the UTCB.  */
-	pushl %edx
+#ifdef __x86_64
+	mov R(dx), R(di)
+#else
+	push R(dx)
+#endif
 	/* Clear the direction flag as per the calling conventions.  */
 	cld
 	call hurd_activation_handler_activated
 	/* The activation frame, if any, is in EAX.  */
+#ifndef __x86_64
 	/* Clear the arguments.  */
-	add $4, %esp
+	add $(WS), R(sp)
+#endif
 
 	/* Restore UTCB pointer.  */
-	popl %edx
+	pop R(dx)
 
 	/* Check if hurd_activation_handler_activated returned an
 	activation frame.  */
-	test %eax, %eax
+	test R(ax), R(ax)
 	jnz activation_frame_run
 
 	/* There is no activation frame, transition immediately back to
@@ -170,12 +232,12 @@ after_adjust:
 	interrupt_in_transition flag set.  */
 
 	/* Reset the activation bit.  */
-	and $(~1), UTCB_MODE(%edx)
+	and $(~1), UTCB_MODE(R(dx))
 
 	/* Check for pending messages.  This does not need to be
 	   atomic as if we get interrupted here, we automatically
 	   transition back to activated mode.  */
-	bt $PENDING_MESSAGE_BIT, UTCB_MODE(%edx)
+	bt $PENDING_MESSAGE_BIT, UTCB_MODE(R(dx))
 	jnc no_pending
 
 	/* There is a pending activation.  Force its delivery.  As we
@@ -183,33 +245,52 @@ after_adjust:
 	with the interrupt-in-transition bit set (and thus never
 	return here) or we'll return.  In the latter case, we just
 	resume execution.  */
-	
+
+	/* XXX: Implement me.
+
+	We have to eventually restore the state that we have.  The
+	activation will overwrite that state unless it thinks we are
+	in the interrupt in transition area.  hurd_activation_fetch is
+	not in that area.  This can be fixed by explicitly setting the
+	INTERRUPT_IN_TRANSITION bit here, and changing Viengoos to not
+	save the current register file if that bit is set.  This also
+	means that we need to manually clear this bit.  */
+	int $3
+
 	/* Save the UTCB.  */
-	pushl %edx
+	push R(dx)
 	
 	cld
 	call hurd_activation_fetch
 
-	popl %edx
+	pop R(dx)
 
 no_pending:	
 	
 	/* Set EAX to the start of the save area.  */
-	mov %esp, %eax
+	mov R(sp), R(ax)
 
 	/* Restore the user stack.  */
-	mov UTCB_SAVED_SP(%edx), %esp
+	mov UTCB_SAVED_SP(R(dx)), R(sp)
 
 	/* Copy the saved EIP and saved flags to the user stack.  */
-	mov UTCB_SAVED_IP(%edx), %ecx
-	pushl %ecx
-	mov 4(%eax), %ecx
-	pushl %ecx
+	mov UTCB_SAVED_IP(R(dx)), R(cx)
+	push R(cx)
+	mov (SAVE_AREA_FLAGS)(R(ax)), R(cx)
+	push R(cx)
 
 	/* Restore the general-purpose registers.  */
-	mov 0(%eax), %edx
-	mov 8(%eax), %ecx
-	mov 12(%eax), %eax
+#ifdef __x86_64
+	mov (SAVE_AREA_11)(R(ax)), %r11
+	mov (SAVE_AREA_10)(R(ax)), %r10
+	mov (SAVE_AREA_9)(R(ax)), %r9
+	mov (SAVE_AREA_8)(R(ax)), %r8
+	mov (SAVE_AREA_SI)(R(ax)), %rsi
+	mov (SAVE_AREA_DI)(R(ax)), %rdi
+#endif
+	mov (SAVE_AREA_DX)(R(ax)), R(dx)
+	mov (SAVE_AREA_CX)(R(ax)), R(cx)
+	mov (SAVE_AREA_AX)(R(ax)), R(ax)
 	
 	/* Restore the saved eflags.  */
 	popf
@@ -219,44 +300,62 @@ no_pending:
 	
 activation_frame_run:
 	/* EAX contains the activation frame, EDX the UTCB, and ESP
-	points to the save area.  ECX has been saved in the save area.  */
+	points to the bottom of the save area.  ECX has been saved in
+	the save area.  */
 
 	/* Copy all relevant register state from the UTCB
 	and save area to the activation frame.  We use ecx as the
 	intermediate.  */
 	
-	mov UTCB_SAVED_IP(%edx), %ecx
-	mov %ecx, AF_SAVED_IP(%eax)
-	mov UTCB_SAVED_SP(%edx), %ecx
-	mov %ecx, AF_SAVED_ESP(%eax)
+	mov UTCB_SAVED_IP(R(dx)), R(cx)
+	mov R(cx), AF_SAVED_IP(R(ax))
+	mov UTCB_SAVED_SP(R(dx)), R(cx)
+	mov R(cx), AF_SAVED_SP(R(ax))
 
-	/* edx.  */
-	mov 0(%esp), %ecx
-	mov %ecx, AF_SAVED_EDX(%eax)
-	/* flags.  */
-	mov 4(%esp), %ecx
-	mov %ecx, AF_SAVED_FLAGS(%eax)
-	/* ecx.  */
-	mov 8(%esp), %ecx
-	mov %ecx, AF_SAVED_ECX(%eax)
-	/* eax.  */
-	mov 12(%esp), %ecx
-	mov %ecx, AF_SAVED_EAX(%eax)
+	pop R(cx)
+	mov R(cx), AF_SAVED_DX(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_FLAGS(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_CX(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_AX(R(ax))
+#ifdef __x86_64
+	pop R(cx)
+	mov R(cx), AF_SAVED_DI(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_SI(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_8(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_9(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_10(R(ax))
+	pop R(cx)
+	mov R(cx), AF_SAVED_11(R(ax))
+#endif
 
 	/* We save the rest for debugging purposes.  */
-	mov %ebx, AF_SAVED_EBX(%eax)
-	mov %edi, AF_SAVED_EDI(%eax)
-	mov %esi, AF_SAVED_ESI(%eax)
-	mov %ebp, AF_SAVED_EBP(%eax)
+	mov R(bx), AF_SAVED_BX(R(ax))
+	mov R(bp), AF_SAVED_BP(R(ax))
+#ifdef __x86_64
+	mov R(12), AF_SAVED_12(R(ax))
+	mov R(13), AF_SAVED_12(R(ax))
+	mov R(14), AF_SAVED_12(R(ax))
+	mov R(15), AF_SAVED_12(R(ax))
+#else
+	mov R(di), AF_SAVED_DI(R(ax))
+	mov R(si), AF_SAVED_SI(R(ax))
+#endif
 
 	/* Abandon the activation stack.  If AF->NORMAL_MODE_STACK is
 	0, we use the top of the normal user stack.  Otherwise, we use
 	the stack indicated by AF->NORMAL_MODE_STACK.  */
 	
-	mov AF_NORMAL_MODE_STACK(%eax), %esp
-	test %esp, %esp
+	mov AF_NORMAL_MODE_STACK(R(ax)), R(sp)
+	test R(sp), R(sp)
 	jnz stack_setup
-	mov UTCB_SAVED_SP(%edx), %esp
+	mov UTCB_SAVED_SP(R(dx)), R(sp)
 stack_setup:
 
 	/* We've now stashed away all the state that was in the UTCB
@@ -264,7 +363,7 @@ stack_setup:
 	interrupted state.  */
 
 	/* Clear the activation bit.  */
-	and $(~1), UTCB_MODE(%edx)
+	and $(~1), UTCB_MODE(R(dx))
 
 	.global hurd_activation_handler_end, _hurd_activation_handler_end
 hurd_activation_handler_end:
@@ -276,52 +375,66 @@ _hurd_activation_handler_end:
 	stack).  If a fault now occurs, nothing bad can happend.  */
 
 	/* Save the UTCB pointer.  */
-	pushl %edx
+	push R(dx)
 	/* Save the activation frame pointer.  */
-	pushl %eax
+	push R(ax)
 
 	/* Call the continuation (two arguments: activation frame
 	pointer and the utcb).  */
 	
-	pushl %edx
-	pushl %eax
+#ifdef __x86_64
+	mov R(ax), R(di)
+	mov R(dx), R(si)
+#else
+	push R(dx)
+	push R(ax)
+#endif
 	cld
 	call hurd_activation_handler_normal
-	
+
+#ifndef __x86_64
 	/* Remove the arguments.  */
-	add $8, %esp
+	add $8, R(sp)
+#endif
 
 	/* Restore the activation frame pointer.  */
-	popl %eax
+	pop R(ax)
 	/* And restore the UTCB pointer.  */
-	popl %edx
+	pop R(dx)
 
 	/* Restore the interrupted state.  */
 	
 	/* First, the interrupted stack.  */
-	mov AF_SAVED_ESP(%eax), %esp
+	mov AF_SAVED_SP(R(ax)), R(sp)
 
-	/* Then, push the state onto that stack.  */
-	mov AF_SAVED_IP(%eax), %ecx
-	pushl %ecx
-	mov AF_SAVED_FLAGS(%eax), %ecx
-	pushl %ecx
-	mov AF_SAVED_EDX(%eax), %ecx
-	pushl %ecx
-	mov AF_SAVED_ECX(%eax), %ecx
-	pushl %ecx
-	mov AF_SAVED_EAX(%eax), %ecx
-	pushl %ecx
+	/* Then, push some of the state onto that stack--we will
+	restore the ip and flags from that stack and we need a few
+	registers to finish cleaning up properly.  */
+	push AF_SAVED_IP(R(ax))
+	push AF_SAVED_FLAGS(R(ax))
+	push AF_SAVED_DX(R(ax))
+	push AF_SAVED_CX(R(ax))
+	push AF_SAVED_AX(R(ax))
+
+	/* Now, start restoring the register state.  */
+#ifdef __x86_64
+	mov AF_SAVED_8(R(ax)), %r8
+	mov AF_SAVED_9(R(ax)), %r9
+	mov AF_SAVED_10(R(ax)), %r10
+	mov AF_SAVED_11(R(ax)), %r11
+	mov AF_SAVED_SI(R(ax)), %rsi
+	mov AF_SAVED_DI(R(ax)), %rdi
+#endif
 
 	/* Remove our activation frame, which is at the top
 	of the activation frame stack.  */
-	mov AF_NEXT(%eax), %ecx
-	mov %ecx, UTCB_ACTIVATION_FRAME_STACK(%edx)
+	mov AF_NEXT(R(ax)), R(cx)
+	mov R(cx), UTCB_ACTIVATION_FRAME_STACK(R(dx))
 
 	/* Finally, restore the register file.  */
-	popl %eax
-	popl %ecx
-	popl %edx
+	pop R(ax)
+	pop R(cx)
+	pop R(dx)
 	popf
 	/* And return.  */
 	ret

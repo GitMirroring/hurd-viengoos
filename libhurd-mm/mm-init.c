@@ -26,8 +26,8 @@
 #include <hurd/startup.h>
 #include <hurd/thread.h>
 
-#ifdef i386
-#include <hurd/pager.h>
+#if defined(i386) || defined(__x86_64)
+# include <hurd/pager.h>
 #endif
 
 #include <backtrace.h>
@@ -70,7 +70,7 @@ mm_init (vg_addr_t activity)
      return an activation frame, enter normal mode, execute the normal
      mode activation handler, call the call back functions, and then
      return to the interrupted code.  */
-#ifdef i386
+#if defined(i386) || defined(__x86_64)
   int d = 5;
 
   void test (int nesting)
@@ -95,21 +95,10 @@ mm_init (vg_addr_t activity)
 
       struct hurd_utcb *utcb = hurd_utcb ();
       struct activation_frame *activation_frame = utcb->activation_stack;
-      debug (d, "Fault at %p (ip: %p, sp: %p, eax: %p, "
-	     "ebx: %p, ecx: %p, edx: %p, edi: %p, esi: %p, ebp: %p, "
-	     "eflags: %p)",
-	     fault,
-	     (void *) activation_frame->eip,
-	     (void *) activation_frame->esp,
-	     (void *) activation_frame->eax,
-	     (void *) activation_frame->ebx,
-	     (void *) activation_frame->ecx,
-	     (void *) activation_frame->edx,
-	     (void *) activation_frame->edi,
-	     (void *) activation_frame->esi,
-	     (void *) activation_frame->ebp,
-	     (void *) activation_frame->eflags);
+      debug (d, "Fault at %p " AF_REGS_FMT,
+	     fault, AF_REGS_PRINTF (activation_frame));
 
+#ifdef i386
       assert (activation_frame->eax == 0xa);
       assert (activation_frame->ebx == 0xb);
       assert (activation_frame->ecx == 0xc);
@@ -118,6 +107,7 @@ mm_init (vg_addr_t activity)
       assert (activation_frame->esi == 0x21);
       assert (activation_frame->ebp == (uintptr_t) a);
       /* We cannot easily check esp and eip here.  */
+#endif
 
       as_ensure (addr);
       storage = storage_alloc (VG_ADDR_VOID,
@@ -151,90 +141,103 @@ mm_init (vg_addr_t activity)
     struct region region = { (uintptr_t) a, PAGESIZE };
     struct map *map = map_create (region, MAP_ACCESS_ALL, &pager, 0, NULL);
 
-    uintptr_t pre_flags, pre_esp;
-    uintptr_t eax, ebx, ecx, edx, edi, esi, ebp, esp, flags;
+#ifdef i386
+# define R(reg) "%%e" #reg
+# define WS "4"
+#else
+# define R(reg) "%%r" #reg
+# define WS "8"
+#endif
+    uintptr_t pre_flags, pre_sp;
+    uintptr_t ax, bx, cx, dx, di, si, bp, sp, flags;
     uintptr_t canary;
 
     /* Check that the trampoline works.  */
     __asm__ __volatile__
       (
-       "mov %%esp, %[pre_esp]\n\t"
+       "mov "R(sp)", %[pre_sp]\n\t"
        "pushf\n\t"
-       "pop %%eax\n\t"
-       "mov %%eax, %[pre_flags]\n\t"
+       "pop "R(ax)"\n\t"
+       "mov "R(ax)", %[pre_flags]\n\t"
 
        /* Canary.  */
-       "pushl $0xcab00d1e\n\t"
+       "mov $0xcab00d1e, "R(ax)"\n\t"
+       "push "R(ax)"\n\t"
 
-       "pushl %%ebp\n\t"
+       "push "R(bp)"\n\t"
 
-       "mov $0xa, %%eax\n\t"
-       "mov $0xb, %%ebx\n\t"
-       "mov $0xc, %%ecx\n\t"
-       "mov $0xd, %%edx\n\t"
-       "mov $0xd1, %%edi\n\t"
-       "mov $0x21, %%esi\n\t"
-       "mov %[addr], %%ebp\n\t"
+       "mov $0xa, "R(ax)"\n\t"
+       "mov $0xb, "R(bx)"\n\t"
+       "mov $0xc, "R(cx)"\n\t"
+       "mov $0xd, "R(dx)"\n\t"
+       "mov $0xd1, "R(di)"\n\t"
+       "mov $0x21, "R(si)"\n\t"
+       "mov %[addr], "R(bp)"\n\t"
        /* Fault!  */
-       "mov %%eax, 0(%%ebp)\n\t"
+       "mov "R(ax)", 0("R(bp)")\n\t"
 
-       /* Save the current ebp.  */
-       "pushl %%ebp\n\t"
-       /* Restore the old ebp.  */
-       "mov 4(%%esp), %%ebp\n\t"
+       /* Save the current bp.  */
+       "push "R(bp)"\n\t"
+       /* Restore the old bp.  */
+       "mov "WS"("R(sp)"), "R(bp)"\n\t"
 
        /* Save the rest of the GP registers.  */
-       "mov %%eax, %[eax]\n\t"
-       "mov %%ebx, %[ebx]\n\t"
-       "mov %%ecx, %[ecx]\n\t"
-       "mov %%edx, %[edx]\n\t"
-       "mov %%edi, %[edi]\n\t"
-       "mov %%esi, %[esi]\n\t"
+       "mov "R(ax)", %[ax]\n\t"
+       "mov "R(bx)", %[bx]\n\t"
+       "mov "R(cx)", %[cx]\n\t"
+       "mov "R(dx)", %[dx]\n\t"
+       "mov "R(di)", %[di]\n\t"
+       "mov "R(si)", %[si]\n\t"
 
        /* Save the new flags.  */
        "pushf\n\t"
-       "pop %%eax\n\t"
-       "mov %%eax, %[flags]\n\t"
+       "pop "R(ax)"\n\t"
+       "mov "R(ax)", %[flags]\n\t"
 
-       /* Save the new ebp.  */
-       "mov 0(%%esp), %%eax\n\t"
-       "mov %%eax, %[ebp]\n\t"
+       /* Save the new bp.  */
+       "mov 0("R(sp)"), "R(ax)"\n\t"
+       "mov "R(ax)", %[bp]\n\t"
 
        /* Fix up the stack.  */
-       "add $8, %%esp\n\t"
+       "add $(2*"WS"), "R(sp)"\n\t"
 
        /* Grab the canary.  */
-       "popl %%eax\n\t"
-       "mov %%eax, %[canary]\n\t"
+       "pop "R(ax)"\n\t"
+       "mov "R(ax)", %[canary]\n\t"
 
-       /* And don't forget to save the new esp.  */
-       "mov %%esp, %[esp]\n\t"
+       /* And don't forget to save the new sp.  */
+       "mov "R(sp)", %[sp]\n\t"
 
-       : [eax] "=m" (eax), [ebx] "=m" (ebx),
-	 [ecx] "=m" (ecx), [edx] "=m" (edx),
-	 [edi] "=m" (edi), [esi] "=m" (esi), [ebp] "=m" (ebp),
-	 [pre_esp] "=m" (pre_esp), [esp] "=m" (esp),
+       : [ax] "=m" (ax), [bx] "=m" (bx),
+	 [cx] "=m" (cx), [dx] "=m" (dx),
+	 [di] "=m" (di), [si] "=m" (si), [bp] "=m" (bp),
+	 [pre_sp] "=m" (pre_sp), [sp] "=m" (sp),
 	 [pre_flags] "=m" (pre_flags), [flags] "=m" (flags),
 	 [canary] "=m" (canary)
        : [addr] "m" (a)
-       : "%eax", "%ebx", "%ecx", "%edx", "%edi", "%esi");
+#ifdef i386
+       : "%eax", "%ebx", "%ecx", "%edx", "%edi", "%esi"
+#else
+       : "%rax", "%rbx", "%rcx", "%rdx", "%rdi", "%rsi"
+#endif
+       );
 
     debug (d, "Regsiter file: "
-	   "eax: %p, ebx: %p, ecx: %p, edx: %p, "
-	   "edi: %p, esi: %p, ebp: %p -> %p, esp: %p -> %p, flags: %p -> %p",
-	   (void *) eax, (void *)  ebx, (void *)  ecx, (void *)  edx,
-	   (void *) edi, (void *)  esi, (void *) a, (void *)  ebp,
-	   (void *) pre_esp, (void *) esp,
+	   "ax: %p, bx: %p, cx: %p, dx: %p, "
+	   "di: %p, si: %p, bp: %p -> %p, sp: %p -> %p, flags: %p -> %p",
+	   (void *) ax, (void *)  bx, (void *)  cx, (void *)  dx,
+	   (void *) di, (void *)  si, (void *) a, (void *)  bp,
+	   (void *) pre_sp, (void *) sp,
 	   (void *) pre_flags, (void *) flags);
 
-    assert (eax == 0xa);
-    assert (ebx == 0xb);
-    assert (ecx == 0xc);
-    assert (edx == 0xd);
-    assert (edi == 0xd1);
-    assert (esi == 0x21);
-    assert (ebp == (uintptr_t) a);
-    assert (esp == pre_esp);
+    assert (ax == 0xa);
+    assert (bx == 0xb);
+    assert (cx == 0xc);
+    assert (dx == 0xd);
+    assert (di == 0xd1);
+    assert (si == 0x21);
+    assert (bp == (uintptr_t) a);
+    assert (sp == pre_sp);
     assert (flags == pre_flags);
     assert (canary == 0xcab00d1e);
     assert (faulted);

@@ -62,6 +62,10 @@ ss_mutex_lock (__const char *caller, int line, ss_mutex_t *lock)
     }
 #else
 # warning Unimplemened on this platform.
+
+  int locked = __sync_val_compare_and_swap (lock, 0, 1);
+  if (locked)
+    panic ("%p locked.", lock);
 #endif
 }
 
@@ -93,6 +97,9 @@ ss_mutex_unlock (__const char *caller, int line, ss_mutex_t *lock)
   __ss_lock_wakeup (waiter);
 #else
 # warning Unimplemened on this platform.
+
+  assert (*lock == 1);
+  __sync_val_compare_and_swap (lock, 1, 0);
 #endif
 }
 
@@ -123,6 +130,9 @@ ss_mutex_trylock (__const char *caller, int line, ss_mutex_t *lock)
   return false;
 #else
 # warning Unimplemened on this platform.
+
+  int locked = __sync_val_compare_and_swap (lock, 0, 1);
+  return ! locked;
   return true;
 #endif
 }

@@ -28,17 +28,17 @@
         .long MULTIBOOT_HEADER_FLAGS
         .long -(MULTIBOOT_HEADER_MAGIC + MULTIBOOT_HEADER_FLAGS)
 
-        /* our stack */
+        /* The boot stack.  */
         .align 16
-stack_begin:
+boot_stack_begin:
         .skip 4096
-stack_end:
+boot_stack_end:
 
         .section .low
         .global _start
 _start:
-        /* load the stack pointer. TODO use real stack */
-        leal    stack_end, %esp
+        /* Load the stack pointer.  */
+        leal    boot_stack_end, %esp
 
         /* reset EFLAGS (necessary?) */
         pushl   $0
@@ -54,10 +54,10 @@ loop:   hlt
         jmp     loop
 
         .code64
-        .global _start64
-_start64:
+        .global _start64i
+_start64i:
         /* cmain32 will jump here to activate a 64 bit code segment.
-           From here, we just call cmain. cmain32 can't do that because
-           cmain lives above the 32 bit addressable virutal address space
-           for a 32 bit code segment. */
-        jmp     cmain /* XXX why not jmpq? */
+           From here, we call _start64.  cmain32 can't do that because
+           _start64 lives above the 32-bit addressable virutal address
+	   space for a 32-bit code segment. */
+        jmp     _start64 /* XXX why not jmpq? */

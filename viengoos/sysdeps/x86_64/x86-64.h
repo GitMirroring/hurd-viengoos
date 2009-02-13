@@ -90,12 +90,15 @@ typedef struct __attribute__ ((__packed__))
 /* Emulation.  */
 #define X86_64_CR0_EM	(1 << 2)
 
+/* Supervisor write protect.  */
+#define X86_64_CR0_WP	(1 << 16)
+
 /* Set or clear the flags FLAGS in CR0.  */
 static inline void
 __attribute__ ((__always_inline__))
-x86_64_load_cr0 (uintptr_t flags, bool enable)
+x86_64_load_cr0 (uint64_t flags, bool enable)
 {
-  uintptr_t cr0;
+  uint64_t cr0;
 
   asm volatile ("movq %%cr0, %[cr0]"
 		: [cr0] "=r" (cr0));
@@ -117,9 +120,9 @@ x86_64_load_cr0 (uintptr_t flags, bool enable)
 /* Set or clear the flags FLAGS in CR4.  */
 static inline void
 __attribute__ ((__always_inline__))
-x86_64_load_cr4 (uintptr_t flags, bool enable)
+x86_64_load_cr4 (uint64_t flags, bool enable)
 {
-  uintptr_t cr4;
+  uint64_t cr4;
 
   asm volatile ("movq %%cr4, %[cr4]"
 		: [cr4] "=r" (cr4));
@@ -134,7 +137,6 @@ x86_64_load_cr4 (uintptr_t flags, bool enable)
 
 
 /* model specific registers */
-#define X86_64_MSR_EFER   0xc0000080
 #define X86_64_MSR_STAR   0xc0000081
 #define X86_64_MSR_LSTAR  0xc0000082
 #define X86_64_MSR_CSTAR  0xc0000083
@@ -143,10 +145,9 @@ x86_64_load_cr4 (uintptr_t flags, bool enable)
 /* these msrs can be used to set 64 bit base addresses of gs and fs */
 #define X86_64_MSR_FSBASE 0xc0000100
 #define X86_64_MSR_GSBASE 0xc0000101
-
 
 /* functions to access model specific registers */
-static inline uintptr_t
+static inline uint64_t
 __attribute__ ((__always_inline__))
 x86_64_rdmsr (uint32_t msr)
 {
@@ -159,10 +160,31 @@ x86_64_rdmsr (uint32_t msr)
 
 static inline void
 __attribute__ ((__always_inline__))
-x86_64_wrmsr (uint32_t msr, uintptr_t v)
+x86_64_wrmsr (uint32_t msr, uint64_t v)
 {
   uint64_t eax = v, edx = v >> 32;
   asm volatile ("wrmsr" :: "a" (eax), "d" (edx), "c"(msr));
+}
+
+
+/* EFER (3.1.8) */
+
+#define X86_64_MSR_EFER   0xc0000080
+
+#define X86_64_EFER_NX   (1 << 11)
+
+/* Set or clear the flags FLAGS in EFER.  */
+static inline void
+__attribute__ ((__always_inline__))
+x86_64_load_efer (uint64_t flags, bool enable)
+{
+  uint64_t efer = x86_64_rdmsr (X86_64_MSR_EFER);
+  if (enable)
+    efer |= flags;
+  else
+    efer &= ~flags;
+
+  x86_64_wrmsr (X86_64_MSR_EFER, efer);
 }
 
 
@@ -178,7 +200,7 @@ x86_64_wrmsr (uint32_t msr, uintptr_t v)
 /* STAR (6.1.1) */
 static inline void
 __attribute__ ((__always_inline__))
-x86_64_star_set (uintptr_t call_selector, uintptr_t ret_selector)
+x86_64_star_set (uint64_t call_selector, uint64_t ret_selector)
 {
   x86_64_wrmsr (X86_64_MSR_STAR, ret_selector << 48 | call_selector << 32);
 }
@@ -191,35 +213,57 @@ struct rflags
   {
     struct
     {
-      uintptr_t cf   : 1; /* carry flag */
-      uintptr_t rsv_rao : 1; /* reserved, read as one */
-      uintptr_t pf   : 1; /* parity flag */
-      uintptr_t rsv_raz1 : 1; /* reserved, read as zero */
-      uintptr_t af   : 1; /* auxiliary flag */
-      uintptr_t rsv_raz2 : 1;
-      uintptr_t zf   : 1; /* zero flag */
-      uintptr_t sf   : 1; /* sign flag */
-      uintptr_t tf   : 1; /* trap flag */
-      uintptr_t if_  : 1; /* interrupt flag (if is a keyword) */
-      uintptr_t df   : 1; /* direction flag */
-      uintptr_t of   : 1; /* overflow flag */
-      uintptr_t iopl : 2; /* io privilege level */
-      uintptr_t nt   : 1; /* nested task */
-      uintptr_t rsv_raz3 : 1;
-      uintptr_t rf   : 1; /* resume flag */
-      uintptr_t vm   : 1; /* virtual 8086 mode */
-      uintptr_t ac   : 1; /* alignment check */
-      uintptr_t vif  : 1; /* virtual interrupt flag */
-      uintptr_t vip  : 1; /* virtual interrupt pending */
-      uintptr_t id   : 1; /* id flag */
-      uintptr_t rsv_raz4 : 42;
+      uint64_t cf   : 1; /* carry flag */
+      uint64_t rsv_rao : 1; /* reserved, read as one */
+      uint64_t pf   : 1; /* parity flag */
+      uint64_t rsv_raz1 : 1; /* reserved, read as zero */
+      uint64_t af   : 1; /* auxiliary flag */
+      uint64_t rsv_raz2 : 1;
+      uint64_t zf   : 1; /* zero flag */
+      uint64_t sf   : 1; /* sign flag */
+      uint64_t tf   : 1; /* trap flag */
+      uint64_t if_  : 1; /* interrupt flag (if is a keyword) */
+      uint64_t df   : 1; /* direction flag */
+      uint64_t of   : 1; /* overflow flag */
+      uint64_t iopl : 2; /* io privilege level */
+      uint64_t nt   : 1; /* nested task */
+      uint64_t rsv_raz3 : 1;
+      uint64_t rf   : 1; /* resume flag */
+      uint64_t vm   : 1; /* virtual 8086 mode */
+      uint64_t ac   : 1; /* alignment check */
+      uint64_t vif  : 1; /* virtual interrupt flag */
+      uint64_t vip  : 1; /* virtual interrupt pending */
+      uint64_t id   : 1; /* id flag */
+      uint64_t rsv_raz4 : 42;
     };
-    uintptr_t raw;
+    uint64_t raw;
   };
 };
 build_assert (sizeof (struct rflags) == sizeof (uint64_t));
 
-#define RFLAGS(value)						\
+#define RFLAGS_FMT "%s%s%s%s%s %s%s%u %s%s%s%s%s%s%s%s%s"
+#define RFLAGS_PRINTF(_rf) \
+  (_rf).id ? "I" : "-",	 \
+  (_rf).vip ? "P" : "-", \
+  (_rf).vif ? "I" : "-", \
+  (_rf).ac ? "a" : "-",  \
+  (_rf).vm ? "8" : "-",  \
+			 \
+  (_rf).rf ? "R" : "-",  \
+  (_rf).nt ? "N" : "-",  \
+  (unsigned) (_rf).iopl, \
+			 \
+  (_rf).of ? "O" : "-",  \
+  (_rf).df ? "D" : "-",  \
+  (_rf).if_ ? "I" : "-", \
+  (_rf).tf ? "T" : "-",  \
+  (_rf).sf ? "S" : "-",  \
+  (_rf).zf ? "Z" : "-",  \
+  (_rf).af ? "A" : "-",  \
+  (_rf).pf ? "P" : "-",  \
+  (_rf).cf ? "C" : "-"
+
+#define rflags(value)						\
   ({								\
     struct rflags _rflags = { { .raw = (value) } };		\
     _rflags;							\
@@ -239,6 +283,25 @@ static inline void
 x86_64_rflags_set (struct rflags rflags)
 {
   asm volatile ("pushq %0; popfq" :: "r" (rflags.raw));
+}
+
+struct cpuid
+{
+  uint32_t eax;
+  uint32_t ebx;
+  uint32_t ecx;
+  uint32_t edx;
+};
+
+static inline struct cpuid
+cpuid (uint32_t function)
+{
+  struct cpuid ret;
+  asm volatile ("cpuid"
+		: "=a" (ret.eax), "=b" (ret.ebx),
+		  "=c" (ret.ecx), "=d" (ret.edx)
+		: "a" (function));
+  return ret;
 }
 
 #endif

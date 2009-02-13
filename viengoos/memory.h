@@ -78,9 +78,9 @@ extern uintptr_t memory_frame_allocate (struct activity *activity);
 extern void memory_frame_free (uintptr_t addr);
 
 /* Add the memory starting at byte START and continuing until byte END
-   to the free pool.  START must name the first byte in a page and END
-   the last.  */
-void
-memory_add (uintptr_t start, uintptr_t end);
+   to the free pool.  START must name the first byte in a physical
+   frame and END the last.  START and END must be kernel virtual
+   addresses.  */
+extern void memory_add (uintptr_t start, uintptr_t end);
 
 #endif

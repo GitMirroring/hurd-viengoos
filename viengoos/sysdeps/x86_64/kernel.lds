@@ -29,7 +29,8 @@ kernel_align = 4M;
 /* The minimum stack size, we pick 2 KB. */
 min_stack_size = 2K;
 
-/* TODO should be made configurable HURD_RM_LOAD_ADDRESS */
+/* The kernel is compiled with -mcmodel=kernel.  This requires that
+the kernel run in the negative 2 GB of the address space.  */
 base = 0xffffffff80000000;
 
 /* Our entry point, which we need to force to include as nothing
@@ -80,11 +81,24 @@ SECTIONS
     _etext = .;
   }
 
+  . = ALIGN(kernel_align);
+
   .rodata : AT (ADDR (.rodata) - base)
   {
     _rodata = .;
     *(.rodata)
     _erodata = .;
+  }
+
+  . = ALIGN(kernel_align);
+
+  /* We place the stack immediately after the rodata section to better
+     catch overflows.  */
+  .stack : AT (ADDR (.stack) - base)
+  {
+    stack = .;
+    *(.stack)
+    stack_end = .;
   }
 
   .data : AT (ADDR (.data) - base)

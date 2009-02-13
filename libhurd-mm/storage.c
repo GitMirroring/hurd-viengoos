@@ -712,11 +712,13 @@ storage_alloc (vg_addr_t activity,
   storage.cap = cap;
   storage.addr = object;
 
+  debug (4, "Allocated " VG_ADDR_FMT "; " VG_ADDR_FMT,
+	 VG_ADDR_PRINTF (storage.addr), VG_ADDR_PRINTF (addr));
 #ifndef NDEBUG
   if (type == vg_cap_page)
     {
       unsigned int *p = VG_ADDR_TO_PTR (vg_addr_extend (storage.addr,
-						  0, PAGESIZE_LOG2));
+							0, PAGESIZE_LOG2));
       int c;
       for (c = 0; c < PAGESIZE / sizeof (int); c ++)
 	assertx (p[c] == 0,
@@ -724,8 +726,6 @@ storage_alloc (vg_addr_t activity,
 		 VG_ADDR_PRINTF (storage.addr), p, c * sizeof (int), p[c]);
     }
 #endif
-  debug (5, "Allocated " VG_ADDR_FMT "; " VG_ADDR_FMT,
-	 VG_ADDR_PRINTF (storage.addr), VG_ADDR_PRINTF (addr));
 
   return storage;
 }
@@ -733,7 +733,7 @@ storage_alloc (vg_addr_t activity,
 void
 storage_free_ (vg_addr_t object, bool unmap_now)
 {
-  debug (5, DEBUG_BOLD ("Freeing " VG_ADDR_FMT), VG_ADDR_PRINTF (object));
+  debug (4, DEBUG_BOLD ("Freeing " VG_ADDR_FMT), VG_ADDR_PRINTF (object));
 
   vg_addr_t folio = vg_addr_chop (object, VG_FOLIO_OBJECTS_LOG2);
 

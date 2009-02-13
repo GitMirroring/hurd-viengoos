@@ -31,8 +31,10 @@
 #include "debug.h"
 #include "x86-64.h"
 #include "pic.h"
-
+#include "scheduler.h"
+#include "timer-arch.h"
 #include "timer.h"
+#include "bottom-half.h"
 
 
 /* The base address of the RTC.  The I/O ports used are at the base
@@ -169,12 +171,15 @@ arch_timer_alarm (uint64_t ticks)
   ticks_alarm = ticks;
 }
 
+#define RTC_RATE RTC_RATE_64HZ
+#define HZ 64
+
+#define NS_PER_TICK (1000 * 1000 * 1000 / HZ)
 
 /* The interrupt timer handler.  */
 void
 timer_interrupt ()
 {
-  printf(".");
   /* Acknowledge IRQ on the PIC.  */
   irq_ack (INT_IRQ8);
 
@@ -200,8 +205,11 @@ timer_interrupt ()
 	  ticks_stamp = now;
 	}
     }
-}
 
+  time_data.ns_since_boot += NS_PER_TICK;
+
+  timer_check ();
+}
 
 static void
 setup_timer_handler (void)
@@ -217,7 +225,9 @@ setup_timer_handler (void)
 
   /* Set the RTC rate.  */
   flags = rtc_read (RTC_CONFIG_A) & RTC_FLAG_A_MASK;
-  rtc_write (flags | RTC_RATE_512HZ, RTC_CONFIG_A);
+  rtc_write (flags | RTC_RATE, RTC_CONFIG_A);
+
+  time_data.frequency = HZ;
 
   /* Enable periodic interrupts.  */
   flags = rtc_read (RTC_CONFIG_B);
@@ -231,13 +241,28 @@ setup_timer_handler (void)
   irq_unmask (INT_IRQ8);
 }
 
-
 uint64_t _arch_cpu_freq;
 
-void 
-setup_timer (void)
+void
+nanosleep (uint64_t nano_seconds)
 {
-  _arch_cpu_freq = sample_cpu_frequency ();
+  if (! _arch_cpu_freq)
+    _arch_cpu_freq = sample_cpu_frequency ();
+
+  if (nano_seconds == 0)
+    return;
+
+  uint64_t tsc = x86_64_rdtsc ();
+  uint64_t delta = _arch_cpu_freq * (nano_seconds / 1000) / 1000 / 1000;
+  while (x86_64_rdtsc () - tsc < delta)
+    ;
+}
+
+void 
+timer_arch_bootstrap (void)
+{
+  /* Make sure that _arch_cpu_freq is initialized.  */
+  nanosleep (0);
   ms_max = UINT64_MAX / _arch_cpu_freq;
 
   setup_timer_handler ();

@@ -69,9 +69,8 @@ static pthread_key_t reent_key;
 static void
 reent_key_destroy (void *data)
 {
-#ifdef USE_L4
-  _L4_word_t *utcb = _L4_utcb ();
-  assert (utcb[_L4_UTCB_THREAD_WORD0] == data);
+  struct hurd_utcb *utcb = hurd_utcb ();
+  assert (data == utcb->reent);
 
   struct _reent *reent = data;
 
@@ -82,13 +81,9 @@ reent_key_destroy (void *data)
      In the very worst case, we might leak some memory.  */
   _reclaim_reent (reent);
 
-  utcb[_L4_UTCB_THREAD_WORD0] = 0;
+  utcb->reent = 0;
 
   hurd_slab_dealloc (&reent_slab, reent);
-#else
-#warning not ported
-  assert (0);
-#endif
 }
 
 static void
@@ -102,13 +97,11 @@ static pthread_once_t reent_key_init = PTHREAD_ONCE_INIT;
 struct _reent *
 __getreent (void)
 {
-#ifdef USE_L4
-  extern int mm_init_done;
-  assert (mm_init_done);
+  struct hurd_utcb *utcb = hurd_utcb ();
+  if (! utcb)
+    panic ("Called before the utcb was installed!");
 
-  _L4_word_t *utcb = _L4_utcb ();
-
-  if (unlikely (! utcb[_L4_UTCB_THREAD_WORD0]))
+  if (unlikely (! utcb->reent))
     /* Thread doesn't have a reent structure.  Allocate one.  */
     {
       void *buffer;
@@ -127,7 +120,7 @@ __getreent (void)
       struct _reent *reent = buffer;
       _REENT_INIT_PTR (reent);
 
-      utcb[_L4_UTCB_THREAD_WORD0] = (uintptr_t) buffer;
+      utcb->reent = reent;
 
       if (buffer != &reent_main)
 	/* Only call after we've setup the reent structure.  */
@@ -137,10 +130,5 @@ __getreent (void)
 	}
     }
 
-  return (void *) utcb[_L4_UTCB_THREAD_WORD0];
-#else
-#warning not ported
-  assert (0);
-  return 0;
-#endif
+  return (void *) utcb->reent;
 }

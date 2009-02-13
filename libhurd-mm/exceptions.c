@@ -100,8 +100,31 @@ hurd_activation_frame_longjmp (struct activation_frame *activation_frame,
   if (set_ret)
     activation_frame->eax = ret;
 
+#elif defined (x86_64)
+  /* This is a hack just like the one used for i386.
+
+     From newlib/newlib/libc/machine/x86_64/setjmp.S:
+
+     rbx rbp r12 r13 r14 r15 rsp rip
+     0   8   16  24  32  40  48  56
+  */
+
+  uintptr_t *regs = (uintptr_t *) buf;
+  activation_frame->rbx = *(regs ++);
+  activation_frame->rbp = *(regs ++);
+  activation_frame->r12 = *(regs ++);
+  activation_frame->r13 = *(regs ++);
+  activation_frame->r14 = *(regs ++);
+  activation_frame->r15 = *(regs ++);
+  activation_frame->rsp = *(regs ++);
+  activation_frame->rip = *(regs ++);
+
+  /* The return value is stored in rax.  */
+  if (set_ret)
+    activation_frame->rax = ret;
 #else
 # warning Not ported to this architecture
+  assert (0);
 #endif
 }
 
@@ -166,9 +189,7 @@ hurd_activation_message_register (struct hurd_message_buffer *message_buffer)
 
   debug (5, "Registering %p (utcb: %p)", message_buffer, utcb);
 
-  if (utcb->extant_message)
-    panic ("Already have an extant message buffer!");
-
+  message_buffer->next = utcb->extant_message;
   utcb->extant_message = message_buffer;
   message_buffer->just_free = false;
   message_buffer->closure = NULL;
@@ -184,7 +205,7 @@ hurd_activation_message_unregister (struct hurd_message_buffer *message_buffer)
   assert (utcb);
   assert (message_buffer);
   assert (utcb->extant_message == message_buffer);
-  utcb->extant_message = NULL;
+  utcb->extant_message = message_buffer->next;
 }
 
 /* Message buffers contain an activation frame.  Exceptions reuse
@@ -227,10 +248,8 @@ activation_frame_slab_dealloc (void *hook, void *buffer, size_t size)
 static void
 check_activation_frame_reserve (struct hurd_utcb *utcb)
 {
-  if (unlikely (! utcb->activation_stack
-		|| ! utcb->activation_stack->prev))
-    /* There are no activation frames in reserve.  Allocate one.  */
-    {
+  void alloc (void)
+  {
       void *buffer;
       error_t err = hurd_slab_alloc (&activation_frame_slab, &buffer);
       if (err)
@@ -240,14 +259,36 @@ check_activation_frame_reserve (struct hurd_utcb *utcb)
       activation_frame->canary = ACTIVATION_FRAME_CANARY;
 
       activation_frame->prev = NULL;
-      activation_frame->next = utcb->activation_stack;
+
+      /* Find the top of the stack.  */
+      if (utcb->activation_stack)
+	activation_frame->next = utcb->activation_stack;
+      else
+	activation_frame->next = utcb->activation_stack_bottom;
+
+      if (activation_frame->next)
+	while (activation_frame->next->prev)
+	  activation_frame->next = activation_frame->next->prev;
+
+      /* Update the old top's previous pointer.  */
       if (activation_frame->next)
 	activation_frame->next->prev = activation_frame;
 
       if (! utcb->activation_stack_bottom)
 	/* This is the first frame we've allocated.  */
 	utcb->activation_stack_bottom = activation_frame;
-    }
+  }
+
+  /* Ensure that we have at least two frames in reserve.  */
+  if (likely (utcb->activation_stack && utcb->activation_stack->prev
+	      && utcb->activation_stack->prev->prev)
+      || (! utcb->activation_stack
+	  && utcb->activation_stack_bottom
+	  && utcb->activation_stack_bottom->prev))
+    return;
+
+  alloc ();
+  alloc ();
 }
 
 static struct activation_frame *
@@ -259,6 +300,8 @@ activation_frame_alloc (struct hurd_utcb *utcb)
       && utcb->activation_stack_bottom)
     /* The stack is empty but we have an available frame.  */
     {
+      debug (5, "Stack empty but have a frame (%p).",
+	     utcb->activation_stack_bottom);
       activation_frame = utcb->activation_stack_bottom;
       utcb->activation_stack = activation_frame;
     }
@@ -266,6 +309,8 @@ activation_frame_alloc (struct hurd_utcb *utcb)
 	   && utcb->activation_stack->prev)
     /* The stack is not empty and we have an available frame.  */
     {
+      debug (5, "Using previously allocate frame %p",
+	     utcb->activation_stack->prev);
       activation_frame = utcb->activation_stack->prev;
       utcb->activation_stack = activation_frame;
     }
@@ -281,6 +326,14 @@ hurd_activation_stack_dump (void)
 {
   struct hurd_utcb *utcb = hurd_utcb ();
 
+  int spare = 0;
+  struct activation_frame *head;
+  if (utcb->activation_stack)
+    for (head = utcb->activation_stack->prev; head; head = head->prev)
+      spare ++;
+
+  debug (0, "%d spare frames", spare);
+
   int depth = 0;
   struct activation_frame *activation_frame;
   for (activation_frame = utcb->activation_stack;
@@ -288,8 +341,12 @@ hurd_activation_stack_dump (void)
        activation_frame = activation_frame->next)
     {
       depth ++;
-      debug (0, "%d (%p): " AF_REGS_FMT,
+      debug (5, "%d (%p): " AF_REGS_FMT,
 	     depth, activation_frame, AF_REGS_PRINTF (activation_frame));
+      if (activation_frame->next)
+	assertx (activation_frame == activation_frame->next->prev,
+		 "%p != %p",
+		 activation_frame, activation_frame->next->prev);
     }
 }
 
@@ -462,7 +519,8 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
 	   utcb, hurd_utcb (), hurd_utcb,
 	   (void *) utcb->vg.saved_ip, (void *) utcb->vg.saved_sp);
 
-  debug (5, "Activation handler called (utcb: %p)", utcb);
+  debug (5, "Activation handler called (thread: %p; ip: %p, sp: %p)",
+	 utcb, (void *) utcb->vg.saved_ip, (void *) utcb->vg.saved_sp);
 
   struct hurd_message_buffer *mb
     = (struct hurd_message_buffer *) (uintptr_t) utcb->vg.messenger_id;
@@ -503,7 +561,7 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
 	}
 #endif
 
-      utcb->extant_message = NULL;
+      utcb->extant_message = utcb->extant_message->next;
       trampoline = false;
     }
   else if (mb->closure)
@@ -632,6 +690,27 @@ simple_utcb_fetcher (void)
   return initial_utcb;
 }
 
+static struct hurd_utcb *
+complex_utcb_fetcher (void)
+{
+  struct hurd_utcb *utcb = 0;
+
+#ifdef USE_L4
+  utcb = _L4_utcb ()[_L4_UTCB_THREAD_WORD0];
+#elif defined (__x86_64)
+  asm ("movq %%gs:0, %0" : "=r" (utcb));
+#else
+#warning not ported
+  assert (0);
+#endif
+
+  assert (utcb);
+  assert (utcb->canary0 == UTCB_CANARY0);
+  assert (utcb->canary1 == UTCB_CANARY1);
+
+  return utcb;
+}
+
 struct hurd_utcb *(*hurd_utcb) (void);
 
 void
@@ -658,11 +737,16 @@ hurd_activation_handler_init_early (void)
   utcb->vg.activation_handler_ip = (uintptr_t) &hurd_activation_handler_entry;
   utcb->vg.activation_handler_end = (uintptr_t) &hurd_activation_handler_end;
 
+  utcb->self = utcb;
+
   struct vg_thread_exregs_in in;
   memset (&in, 0, sizeof (in));
+  in.user_handle = (uintptr_t) &utcb->self;
 
   struct vg_message *msg = (void *) &activation_handler_msg[0];
-  vg_thread_exregs_send_marshal (msg, VG_EXREGS_SET_UTCB, in,
+  vg_thread_exregs_send_marshal (msg,
+				 VG_EXREGS_SET_UTCB
+				 | VG_EXREGS_SET_USER_HANDLE, in,
 				 VG_ADDR_VOID, VG_ADDR_VOID,
 				 VG_PTR_TO_PAGE (utcb), VG_ADDR_VOID,
 				 __hurd_startup_data->messengers[1]);
@@ -683,6 +767,8 @@ hurd_activation_handler_init_early (void)
     panic ("Failed to send IPC: %d", err);
   if (utcb->vg.inline_words[0])
     panic ("Failed to install utcb page: %"PRIdPTR, utcb->vg.inline_words[0]);
+
+  hurd_utcb = complex_utcb_fetcher;
 }
 
 void
@@ -716,9 +802,9 @@ hurd_activation_state_alloc (vg_addr_t thread, struct hurd_utcb **utcbp)
   vg_addr_t activation_area = as_alloc (ACTIVATION_AREA_SIZE_LOG2, 1, true);
   void *activation_area_base
     = VG_ADDR_TO_PTR (vg_addr_extend (activation_area,
-				0, ACTIVATION_AREA_SIZE_LOG2));
+				      0, ACTIVATION_AREA_SIZE_LOG2));
 
-  debug (0, "Activation area: %p-%p",
+  debug (5, "Activation area: %p-%p",
 	 activation_area_base, activation_area_base + ACTIVATION_AREA_SIZE);
 
   int page_count = 0;
@@ -833,12 +919,19 @@ hurd_activation_state_alloc (vg_addr_t thread, struct hurd_utcb **utcbp)
 
   *utcbp = utcb;
 
+  utcb->self = utcb;
+
   struct vg_thread_exregs_in in;
   struct vg_thread_exregs_out out;
 
+  in.user_handle = (uintptr_t) &utcb->self;
+  debug (5, "Setting utcb's %p gs to %"PRIxPTR,
+	 utcb, in.user_handle);
+
   err = vg_thread_exregs (VG_ADDR_VOID, thread,
 			  VG_EXREGS_SET_UTCB
-			  | VG_EXREGS_SET_EXCEPTION_MESSENGER,
+			  | VG_EXREGS_SET_EXCEPTION_MESSENGER
+			  | VG_EXREGS_SET_USER_HANDLE,
 			  in, VG_ADDR_VOID, VG_ADDR_VOID,
 			  VG_PTR_TO_PAGE (utcb),
 			  utcb->exception_buffer->receiver,
@@ -853,10 +946,6 @@ hurd_activation_state_alloc (vg_addr_t thread, struct hurd_utcb **utcbp)
 		     0, VG_CAP_PROPERTIES_DEFAULT);
   if (err)
     panic ("Failed to set messenger's thread");
-
-  err = vg_thread_id (VG_ADDR_VOID, thread, &utcb->tid);
-  if (err)
-    panic ("Failed to get thread id");
 
   check_activation_frame_reserve (utcb);
 
@@ -900,4 +989,13 @@ hurd_activation_state_free (struct hurd_utcb *utcb)
   as_free (vg_addr_chop (VG_PTR_TO_ADDR (activation_area_base),
 		      ACTIVATION_AREA_SIZE_LOG2),
 	   false);
+}
+
+vg_thread_id_t
+hurd_myself (void)
+{
+  struct hurd_utcb *utcb = hurd_utcb ();
+
+  assert (utcb);
+  return (uintptr_t) utcb;
 }

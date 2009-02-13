@@ -36,6 +36,7 @@
 #include "mutex.h"
 #include "cap.h"
 #include "memory.h"
+#include "vm.h"
 #include "list.h"
 
 /* Forward.  */
@@ -121,6 +122,9 @@ extern ss_mutex_t kernel_lock;
    implicitly deallocate each object contained in the folio according
    to the above rules.  */
 
+/* Each thread contains a list of objects that it currently maps in
+   its hardware virtual address space.  */
+
 /* An object descriptor.  There is one for each in-memory object.  */
 struct object_desc
 {
@@ -129,8 +133,15 @@ struct object_desc
   uintptr_t version : VG_CAP_VERSION_BITS;
   uintptr_t type : VG_CAP_TYPE_BITS;
 
+  /* Whether the page was recently dirtied/referenced.  (Reset to zero
+     by the ager.)  */
+  uintptr_t recently_dirty: 1;
+  uintptr_t recently_referenced: 1;
+
   /* Whether the page is dirty.  */
   uintptr_t dirty: 1;
+  /* Whether the page was referenced.  */
+  uintptr_t referenced: 1;
 
   /* User dirty and referenced bit. Must be synchronized with the
      folio values on page-in and -out.  */
@@ -140,8 +151,6 @@ struct object_desc
   /* Whether the object has been selected for eviction.  */
   uintptr_t eviction_candidate : 1;
 
-  /* Whether the object has been mapped to a process.  */
-  uintptr_t mapped : 1;
   /* Whether the object has been used by multiple activities.  */
   uintptr_t shared : 1;
   /* The object is shared.  The next one to access the object should
@@ -206,6 +215,9 @@ struct object_desc
        POLICY.DISCARDABLE, then attached to AVAILABLE.  */
     struct list_node available_node;
   };
+
+  /* List of mappings of this object.  */
+  vm_object_mappings_list_t vm_mappings;
 };
 
 /* We keep an array of object descriptors.  There is a linear mapping
@@ -219,38 +231,16 @@ extern struct object_desc *object_descs;
    struct activity and struct thread and this header file includes
    neither activity.h nor thread.h.  */
 #define OBJECT_NAME_FMT "%s%s" VG_OID_FMT
+extern const char *object_name (struct vg_object *object);
 #define OBJECT_NAME_PRINTF(__onp)				\
+  object_name ((__onp)) ?: "",					\
+  object_name ((__onp)) ? " " : "",				\
   ({								\
-    const char *name = "";					\
-    if (object_type ((__onp)) == vg_cap_activity_control)		\
-      {								\
-	struct activity *a = (struct activity *) (__onp);	\
-	name = a->name.name;					\
-      }								\
-    else if (object_type ((__onp)) == vg_cap_thread)		\
-      {								\
-	struct thread *t = (struct thread *) (__onp);		\
-	name = t->name.name;					\
-      }								\
-    name;							\
-  }),								\
-  ({								\
-    const char *name = "";					\
-    if (object_type ((__onp)) == vg_cap_activity_control)		\
-      {								\
-	struct activity *a = (struct activity *) (__onp);	\
-	name = a->name.name;					\
-      }								\
-    else if (object_type ((__onp)) == vg_cap_thread)		\
-      {								\
-	struct thread *t = (struct thread *) (__onp);		\
-	name = t->name.name;					\
-      }								\
-    const char *space = "";					\
-    if (*name)							\
-      space = " ";						\
-    space;							\
-  }), VG_OID_PRINTF (object_to_object_desc ((__onp))->oid)		\
+    vg_oid_t oid = 0;						\
+    if ((__onp))						\
+      oid = object_to_object_desc ((__onp))->oid;		\
+    oid;							\
+  })
 
 LIST_CLASS(activity, struct object_desc, activity_node, true)
 LIST_CLASS(eviction, struct object_desc, activity_node, true)
@@ -376,16 +366,26 @@ object_type (struct vg_object *object)
   return object_to_object_desc (object)->type;
 }
 
+/* Return whether the object is mapped into an address space.  */
+static inline bool
+object_is_mapped (struct object_desc *desc)
+{
+  return !! vm_object_mappings_list_head (&desc->vm_mappings);
+}
+
 /* Unmaps the object corresponding to DESC from all clients.  */
 static inline void
 object_desc_unmap (struct object_desc *desc)
 {
   assert (desc->live);
 
-  if (desc->mapped)
-    {
+  vm_object_revoke (desc, MEM_RWX);
+  assert (! object_is_mapped (desc));
+
 #ifdef USE_L4
 # ifndef _L4_TEST_ENVIRONMENT
+  if (desc->mapped)
+    {
       struct vg_object *object = object_desc_to_object (desc);
 
       l4_fpage_t fpage = l4_fpage ((uintptr_t) object, PAGESIZE);
@@ -397,13 +397,10 @@ object_desc_unmap (struct object_desc *desc)
 
       desc->user_referenced |= !!l4_was_referenced (result);
       desc->user_dirty |= !!l4_was_written (result);
-# endif
-#else
-# warning Unimplemened on this platform.
-#endif
-
       desc->mapped = false;
     }
+# endif
+#endif
 }
 
 /* Unmaps the object corresponding to DESC from all clients and also
@@ -413,10 +410,10 @@ object_desc_flush (struct object_desc *desc, bool clear_kernel)
 {
   object_desc_unmap (desc);
 
+#ifdef USE_L4
   if (clear_kernel || ! desc->dirty || ! desc->user_referenced)
     /* We only need to see if we dirtied or referenced it.  */
     {
-#ifdef USE_L4
 # ifndef _L4_TEST_ENVIRONMENT
       struct vg_object *object = object_desc_to_object (desc);
       l4_fpage_t fpage = l4_fpage ((uintptr_t) object, PAGESIZE);
@@ -428,10 +425,8 @@ object_desc_flush (struct object_desc *desc, bool clear_kernel)
       desc->user_referenced |= !!l4_was_referenced (result);
       desc->user_dirty |= !!l4_was_written (result);
 # endif
-#else
-# warning Unimplemened on this platform.
-#endif
     }
+#endif
 }
 
 /* Transfer ownership of DESC to the activity ACTIVITY.  If ACTIVITY

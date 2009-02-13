@@ -70,13 +70,14 @@ output_init (struct output_driver *device, const char *conf,
       default_device = 0;
     }
 
-  *device = **out;
+  if (device)
+    *device = **out;
 
-  if (device->init)
-    (*device->init) (device, driver_args);
+  if ((*out)->init)
+    (*(*out)->init) (device ?: *out, driver_args);
 
   if (make_default)
-    default_device = device;
+    default_device = device ?: *out;
 
   return true;
 }
@@ -105,6 +106,12 @@ device_putchar (struct output_driver *device, int chr)
 int
 putchar (int chr)
 {
+  if (unlikely (! default_device))
+    {
+      static struct output_driver device;
+      output_init (&device, NULL, true);
+    }
+
   return device_putchar (default_device, chr);
 }
 

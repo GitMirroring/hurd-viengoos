@@ -21,6 +21,7 @@
 #define X86_64_TSS_H X86_64_TSS_H
 
 #include "x86-64.h"
+#include "sys.h"
 
 typedef struct __attribute__((__packed__))
 {
@@ -49,9 +50,9 @@ void tss_init ();
    userlevel */
 void tss_set_stack (uintptr_t);
 
-/* our stack */
-#define STACK_SIZE 4096
-extern char stack[STACK_SIZE];
-#define STACK_ADDRESS (&stack + STACK_SIZE)
+/* The low address.  */
+extern char stack;
+/* The high address.  */
+extern char stack_end;
 
 #endif

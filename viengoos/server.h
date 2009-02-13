@@ -21,7 +21,26 @@
 #ifndef RM_SERVER_H
 #define RM_SERVER_H
 
+#include <stdbool.h>
+#include <stdint.h>
+#include <viengoos/addr.h>
+#include <errno.h>
+
+extern void
+  dispatcher (uintptr_t flags,
+	      vg_addr_t recv_activity, vg_addr_t recv_messenger,
+	      vg_addr_t recv_buf, vg_addr_t recv_inline_cap,
+	      vg_addr_t send_activity, vg_addr_t target_messenger,
+	      vg_addr_t send_messenger, vg_addr_t send_buf,
+	      uintptr_t inline_word1, uintptr_t inline_word2,
+	      vg_addr_t inline_cap);
+
+extern bool page_fault_handler (struct thread *thread,
+				uintptr_t fault, int access);
+
+#ifndef USE_L4
 /* Begin serving requests.  Never returns.  */
 extern void server_loop (void) __attribute__ ((noreturn));
+#endif
 
 #endif

@@ -23,6 +23,7 @@
 #include <stdarg.h>
 #include <backtrace.h>
 #include <viengoos/thread.h>
+#include <viengoos/debugger.h>
 
 #ifndef RM_INTERN
 # include <hurd/thread.h>
@@ -48,13 +49,15 @@ panic_ (const char *func, int line, const char *fmt, ...)
 # warning Unable to determine thread id for this platform.
 #endif
 
-  s_printf ("%s:%s:%d:"VG_THREAD_ID_FMT": error: ",
-	    program_name, func, line, tid);
+  s_printf ("%s:%s:%d:"VG_THREAD_ID_FMT" (%p): error: ",
+	    program_name, func, line, tid, __builtin_return_address (0));
   s_vprintf (fmt, ap);
   s_printf ("\n");
   va_end (ap);
 
   backtrace_print ();
+
+  vg_debugger ();
 
   _exit (127);
   for (;;)

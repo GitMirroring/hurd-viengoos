@@ -54,7 +54,9 @@ tss_init ()
   tss.iomap_base = ((uintptr_t)&tss) + sizeof (tss);
 
   /* this is the default stack pointer for interrupts from user mode */
-  tss.rsp0 = (uintptr_t) STACK_ADDRESS;
+  int i;
+  debug (0, "Setting stack address to %p (%p)", &stack_end, &i);
+  tss.rsp0 = (uintptr_t) &stack_end;
 
   /* if the kernel can ever fault without a valid stack (e.g. in the
      fastpath), set the according fault vectors's ist field to a non-zero

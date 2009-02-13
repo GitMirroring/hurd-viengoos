@@ -29,9 +29,7 @@
 #include <assert.h>
 #include <hurd/startup.h>
 
-#ifdef USE_L4
-#include <l4.h>
-#endif
+#include <viengoos/bits/ipc.h>
 
 /* IPC flags.  */
 enum
@@ -148,89 +146,31 @@ enum
    calling thread is suspended until it is next activated.  */
 static inline error_t
 vg_ipc_full (uintptr_t flags,
-	     vg_addr_t recv_activity, vg_addr_t recv_messenger, vg_addr_t recv_buf,
-	     vg_addr_t recv_inline_cap,
+	     vg_addr_t recv_activity, vg_addr_t recv_messenger,
+	     vg_addr_t recv_buf, vg_addr_t recv_inline_cap,
 	     vg_addr_t send_activity, vg_addr_t target_messenger,
 	     vg_addr_t send_messenger, vg_addr_t send_buf,
 	     uintptr_t send_inline_word1, uintptr_t send_inline_word2,
 	     vg_addr_t send_inline_cap)
 {
-  error_t err = 0;
+  debug (5, "flags (%"PRIxPTR")\n"
+	 "  recv (%"PRIxPTR", %"PRIxPTR", %"PRIxPTR")\n"
+	 "  send (%"PRIxPTR", %"PRIxPTR", %"PRIxPTR", %"PRIxPTR")\n"
+	 "  inline (%"PRIxPTR"; %"PRIxPTR", %"PRIxPTR", %"PRIxPTR")",
+	 flags,
+	 recv_activity.raw, recv_messenger.raw,
+	 recv_buf.raw,
+	 send_activity.raw,  target_messenger.raw,
+	 send_messenger.raw,  send_buf.raw,
+	 recv_inline_cap.raw,
+	 send_inline_word1, send_inline_word2, send_inline_cap.raw);
 
-#ifdef USE_L4
-  l4_msg_tag_t tag = l4_niltag;
-  l4_msg_tag_set_label (&tag, 8194);
-
-  l4_msg_t msg;
-  l4_msg_clear (msg);
-  l4_msg_set_msg_tag (msg, tag);
-
-  void msg_append_addr (vg_addr_t addr)
-  {
-    int i;
-    for (i = 0; i < sizeof (vg_addr_t) / sizeof (uintptr_t); i ++)
-      l4_msg_append_word (msg, ((uintptr_t *) &addr)[i]);
-  }
-
-  l4_msg_append_word (msg, flags);
-
-  msg_append_addr (recv_activity);
-  msg_append_addr (recv_messenger);
-  msg_append_addr (recv_buf);
-  msg_append_addr (recv_inline_cap);
-
-  msg_append_addr (send_activity);
-  msg_append_addr (target_messenger);
-
-  msg_append_addr (send_messenger);
-  msg_append_addr (send_buf);
-
-  l4_msg_append_word (msg, send_inline_word1);
-  l4_msg_append_word (msg, send_inline_word2);
-  msg_append_addr (send_inline_cap);
-
-  l4_msg_load (msg);
-  l4_accept (l4_map_grant_items (L4_COMPLETE_ADDRESS_SPACE));
-
-  bool call = true;
-
-  while (1)
-    {
-      extern struct hurd_startup_data *__hurd_startup_data;      
-
-      if (call)
-	tag = l4_call (__hurd_startup_data->rm);
-      else
-	tag = l4_receive (__hurd_startup_data->rm);
-
-      if (likely (l4_ipc_failed (tag)))
-	{
-	  if (((l4_error_code () >> 1) & 0x7) == 3)
-	    {
-	      if (l4_error_code () & 1)
-		/* IPC was interrupted in the receive phase, i.e., we
-		   got a response.  */
-		break;
-	      else
-		call = false;
-	    }
-	  else
-	    return EHOSTDOWN;
-	}
-      else
-	{
-	  assert (l4_untyped_words (tag) == 1);
-	  l4_msg_store (tag, msg);
-	  /* Potential error performing IPC (or VG_RETURN specified).  */
-	  err = l4_msg_word (msg, 1);
-	  break;
-	}
-    }
-#else
-# warning vg_ipc not ported to this architecture.
-#endif
-
-  return err;
+  return vg_ipc_syscall (flags,
+			 recv_activity,  recv_messenger,
+			 recv_buf, recv_inline_cap,
+			 send_activity, target_messenger,
+			 send_messenger, send_buf,
+			 send_inline_word1, send_inline_word2, send_inline_cap);
 }
 
 static inline error_t

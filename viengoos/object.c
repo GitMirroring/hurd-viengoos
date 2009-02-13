@@ -35,6 +35,7 @@
 #include "thread.h"
 #include "zalloc.h"
 #include "messenger.h"
+#include "debug.h"
 
 /* For lack of a better place.  */
 ss_mutex_t kernel_lock;
@@ -43,6 +44,67 @@ struct object_desc *object_descs;
 
 struct laundry_list laundry;
 struct available_list available;
+
+static void
+object_debug_command (int argc, char *argv[])
+{
+  if (argc != 2)
+    {
+      printf ("Usage: object OID\n");
+      return;
+    }
+
+  vg_oid_t oid = strtol (argv[1], NULL, 16);
+  struct vg_object *object
+    = object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+  if (! object)
+    {
+      printf ("No such object: "VG_OID_FMT"\n", oid);
+      return;
+    }
+
+  struct object_desc *desc = object_to_object_desc (object);
+  if (! desc->live)
+    {
+      printf ("Object is dead.\n");
+      return;
+    }
+
+  printf ("Version: %d\n"
+	  "Type: %s\n"
+	  "Dirty:\n"
+	  " Recently: %d\n"
+	  " State: %d\n"
+	  " User: %d\n"
+	  "Referenced:\n"
+	  " Recently: %d\n"
+	  " State: %d\n"
+	  " User: %d\n"
+	  "Eviction candidate: %d\n"
+	  "Shared: %d\n"
+	  "Floating: %d\n"
+	  "Policy:\n"
+	  " Discardable: %d\n"
+	  " Priority: %d\n"
+	  "Activity: "VG_OID_FMT"\n",
+	  desc->version, vg_cap_type_string (desc->type),
+	  desc->recently_dirty, desc->dirty, desc->user_dirty,
+	  desc->recently_referenced, desc->referenced, desc->user_referenced,
+	  desc->eviction_candidate, desc->shared, desc->floating,
+	  desc->policy.discardable, desc->policy.priority,
+	  (vg_oid_t) (desc->activity
+		      ? object_to_object_desc ((struct vg_object *)
+					       desc->activity)->oid
+		      : -1));
+}
+
+static struct debug_command object_debug =
+  {
+    .name = "object",
+    .short_name = 'o',
+    .help = "Display an object's state",
+    .function = object_debug_command
+  };
 
 /* XXX: The number of in memory folios.  (Recall: one folio => 512kb
    storage.)  */
@@ -98,9 +160,41 @@ object_init (void)
   /* Round up.  */
   size = (size + PAGESIZE - 1) & ~(PAGESIZE - 1);
 
+  debug (0, "%d frames", (last_frame - first_frame) / PAGESIZE);
   object_descs = (void *) zalloc (size);
+  debug (0, "object_descs: %p - %p",
+	 object_descs, (void *) object_descs + size - 1);
   if (! object_descs)
     panic ("Failed to allocate memory for object descriptor array!\n");
+
+  int i;
+  for (i = first_frame / PAGESIZE; i <= last_frame / PAGESIZE; i ++)
+    assert (! object_descs[i].live);
+
+  debug_register (&object_debug);
+}
+
+const char *
+object_name (struct vg_object *object)
+{
+  if (! object)
+    return NULL;
+
+  char *name = NULL;
+  if (object_type (object) == vg_cap_activity_control)
+    {
+      struct activity *a = (struct activity *) object;
+      name = a->name.name;
+    }
+  else if (object_type (object) == vg_cap_thread)
+    {
+      struct thread *t = (struct thread *) object;
+      name = t->name.name;
+    }
+
+  if (! name || *name == 0)
+    return NULL;
+  return name;
 }
 
 /* Allocate and set up a memory object.  TYPE, OID and VERSION must
@@ -111,7 +205,7 @@ memory_object_alloc (struct activity *activity,
 		     vg_oid_t oid, uintptr_t version,
 		     struct vg_object_policy policy)
 {
-  debug (5, "Allocating "VG_OID_FMT"(%d), %s",
+  debug (5, "Allocating "VG_OID_FMT"(%"PRIdPTR"), %s",
 	 oid, version, vg_cap_type_string (type));
 
   assert (activity || ! root_activity);
@@ -126,18 +220,24 @@ memory_object_alloc (struct activity *activity,
       return NULL;
     }
 
+#ifdef NDEBUG
+  {
+    int *p = object;
+    int c;
+    for (c = 0; c < PAGESIZE / sizeof (int); c ++)
+      assertx (p[c] == 0,
+	       "New memory (%p) is dirty!  [%ld] = %x",
+	       p, c * sizeof (int), p[c]);
+  }
+#endif
+
   /* Fill in the object descriptor.  */
 
   struct object_desc *odesc = object_to_object_desc (object);
-  assert (! odesc->live);
+  assertx (! odesc->live,
+	   "oid: " VG_OID_FMT " (%s); object at %p",
+	   odesc->oid, vg_cap_type_string (odesc->type), object);
   memset (odesc, 0, sizeof (*odesc));
-
-  /* Clear the status bits.  */
-#ifdef USE_L4
-  l4_flush (l4_fpage ((uintptr_t) object, PAGESIZE));
-#else
-# warning memory_object_alloc: need l4_flush equiv...
-#endif
 
   odesc->type = type;
   odesc->version = version;
@@ -184,7 +284,8 @@ memory_object_destroy (struct activity *activity, struct vg_object *object)
 
   debug (5, "Destroy %s at "VG_OID_FMT" (object %d)",
 	 vg_cap_type_string (desc->type), desc->oid,
-	 ((uintptr_t) desc - (uintptr_t) object_descs) / sizeof (*desc));
+	 (int) (((uintptr_t) desc - (uintptr_t) object_descs)
+		/ sizeof (*desc)));
 
   struct vg_cap vg_cap = object_desc_to_cap (desc);
   cap_shootdown (activity, &vg_cap);

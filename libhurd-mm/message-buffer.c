@@ -226,7 +226,8 @@ hurd_message_buffer_alloc_hard (void)
 
   err = vg_messenger_id_reply_unmarshal (mb->reply, NULL);
   if (err)
-    panic ("Setting receiver's id: %d", err);
+    panic ("Setting receiver's ("VG_ADDR_FMT") id: %d",
+	   VG_ADDR_PRINTF (mb->receiver), err);
 
   hurd_activation_message_register (mb);
   err = vg_ipc_full (VG_IPC_RECEIVE | VG_IPC_SEND | VG_IPC_RECEIVE_ACTIVATE,

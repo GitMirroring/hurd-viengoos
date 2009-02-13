@@ -347,8 +347,9 @@ process_spawn (vg_addr_t activity,
 	    }
 	  else
 	    /* Move to the next free space.  */
-	    folio_task_addr = VG_ADDR (vg_addr_prefix (folio_task_addr) + (1ULL << w),
-				    VG_ADDR_BITS - w);
+	    folio_task_addr
+	      = VG_ADDR (vg_addr_prefix (folio_task_addr) + (1ULL << w),
+			 VG_ADDR_BITS - w);
 
 	  debug (5, "Allocating folio at " VG_ADDR_FMT,
 		 VG_ADDR_PRINTF (folio_task_addr));
@@ -536,6 +537,29 @@ process_spawn (vg_addr_t activity,
   assert (r);
 #endif
 
+#if 0
+  /* Insert a capability to the mapped time page three pages before
+     the first folio.  */
+  desc = &descs[startup_data->desc_count ++];
+  desc->storage = VG_ADDR_VOID;
+  desc->object = VG_ADDR (FOLIO_START - 3 * PAGESIZE,
+			  VG_ADDR_BITS - PAGESIZE_LOG2);
+  desc->type = vg_cap_rpage;
+
+  startup_data->mapped_time = desc->object;
+
+  {
+#ifdef RM_INTERN
+    struct vg_cap cap = object_to_cap (&time_data);
+    cap.type = vg_cap_type_weaken (cap.type);
+
+    as_insert_custom (root_activity,
+		      as_root, as_root_cap, addr,
+		      VG_ADDR_VOID, rt.cap, rt.storage,
+		      allocate_page_table, do_index);
+#endif
+#endif      
+
 
   /* Allocate the thread.  */
   rt = allocate_object (vg_cap_thread, VG_ADDR_VOID);
@@ -544,7 +568,7 @@ process_spawn (vg_addr_t activity,
 
 #ifdef RM_INTERN
   struct thread *thread = (struct thread *) vg_cap_to_object (root_activity,
-							   &rt.cap);
+							      &rt.cap);
 #else
   vg_addr_t thread = capalloc ();
   cap.type = vg_cap_thread;
@@ -651,6 +675,7 @@ process_spawn (vg_addr_t activity,
 	     i, VG_ADDR_PRINTF (startup_data->messengers[i]));
     }
 
+  
   /* We need to 1) insert the folios in the address space, 2) fix up
      their descriptors (recall: we are abusing desc->storage to hold
      the local name for the storge), and 3) copy the startup data.  We
@@ -757,8 +782,7 @@ process_spawn (vg_addr_t activity,
   error_t err;
   err = thread_exregs (root_activity, thread,
 		       VG_EXREGS_SET_SP_IP
-		       | (make_runnable ? VG_EXREGS_START : 0)
-		       | VG_EXREGS_ABORT_IPC,
+		       | (make_runnable ? VG_EXREGS_START : 0),
 		       VG_CAP_VOID, 0, VG_CAP_PROPERTIES_VOID,
 		       VG_CAP_VOID, VG_CAP_VOID, VG_CAP_VOID,
 		       &sp, &ip, NULL, NULL);
@@ -778,10 +802,9 @@ process_spawn (vg_addr_t activity,
 			  VG_EXREGS_SET_SP_IP
 			  | VG_EXREGS_SET_ASPACE
 			  | VG_EXREGS_SET_ACTIVITY
-			  | (make_runnable ? VG_EXREGS_START : 0)
-			  | VG_EXREGS_ABORT_IPC,
+			  | (make_runnable ? VG_EXREGS_START : 0),
 			  in, vg_addr_extend (as_root, VG_THREAD_ASPACE_SLOT,
-					   VG_THREAD_SLOTS_LOG2),
+					      VG_THREAD_SLOTS_LOG2),
 			  activity, VG_ADDR_VOID, VG_ADDR_VOID,
 			  &out, NULL, NULL, NULL, NULL);
 #endif

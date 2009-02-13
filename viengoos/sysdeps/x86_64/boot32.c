@@ -19,16 +19,18 @@
 
 /* We don't have the run-time support to handle or report assertion
    failures.  Disable them.  */
-#define NCHECK
-#define NDEBUG
+#ifndef NCHECK
+# define NCHECK
+#endif
+#ifndef NDEBUG
+# define NDEBUG
+#endif
 
 #if HAVE_CONFIG_H
 #include <config.h>
 #endif
 
 #include "page-tables.h"
-
-#define KERNEL_OFFSET 0xffffffff80000000ul
 
 /* We can't use <stdint.h>: we are compiling in 32-bit mode.  */
 typedef unsigned short u16;
@@ -46,7 +48,8 @@ build_assert (sizeof (u64) == 8);
 #define MSR_EFER 0xC0000080
 #define EFER_LME (1 << 8)
 
-static struct page_table pdir;
+/* Each pdir maps 1GB of memory.  */
+static struct page_table pdir[2];
 static struct page_table pdp;
 static struct page_table pml4;
 
@@ -70,15 +73,26 @@ cmain32 (u32 magic, u32 addr)
   cr4 |= CR4_PAE;
   asm ("mov %0, %%cr4" :: "r" (cr4));
 
-  /*   b) setup (initial) PML4 (maps first 1G) */
-  int i;
-  for (i = 0; i < PTES; ++i)
-    pdir.entry[i] = pde (i * (1 << (9 + 12)), false, PTE_RWX, true);
+  /*   b) setup (initial) page tables.  */
 
-  pdp.entry[0] = pdpe ((uint64_t) (uint32_t) &pdir, false, PTE_RWX, false);
-  pdp.entry[ADDR_PDP_INDEX (KERNEL_OFFSET)] = pdp.entry[0];
+  /* We map the first two and the last 2GB of the virtual address
+     space map to the first 2GB of physical ram.  Recall: the kernel
+     runs in the top 2GB of the virtual address space as we compile
+     with -mcmodel=kernel.  */
+  int i, j;
+  for (j = 0; j < sizeof (pdir) / sizeof (pdir[0]); j ++)
+    {
+      u64 base = j << (9 + 9 + 12);
+      for (i = 0; i < PTES; i ++)
+	pdir[j].entry[i] = pde (base + (i << (9 + 12)),
+				false, MEM_RWX, true, false);
 
-  pml4.entry[0] = pml4e ((uint64_t) (uint32_t) &pdp, false, PTE_RWX);
+      pdp.entry[j] = pdpe ((uint64_t) (uint32_t) &pdir[j], false, MEM_RWX,
+			   false, false);
+      pdp.entry[ADDR_PDP_INDEX (KERNEL_OFFSET + base)] = pdp.entry[j];
+    }
+
+  pml4.entry[0] = pml4e ((uint64_t) (uint32_t) &pdp, false, MEM_RWX);
   pml4.entry[ADDR_PML4_INDEX (KERNEL_OFFSET)] = pml4.entry[0];
 
   asm ("mov %0, %%cr3" :: "r" (&pml4));
@@ -88,6 +102,7 @@ cmain32 (u32 magic, u32 addr)
   /* efer -> edx:eax */
   asm ("rdmsr" : "=d" (edx), "=a" (eax) : "c" (MSR_EFER));
   eax |= EFER_LME;
+
   /* edx:eax -> efer */
   asm ("wrmsr" :: "d" (edx), "a" (eax), "c" (MSR_EFER));
 
@@ -96,7 +111,6 @@ cmain32 (u32 magic, u32 addr)
   asm ("mov %%cr0, %0" : "=r" (cr0));
   cr0 |= CR0_PE;
   asm ("mov %0, %%cr0;jmp enabled;enabled:" :: "r" (cr0));
-
 
   /* setup (initial) gdt ... */
   struct
@@ -108,7 +122,7 @@ cmain32 (u32 magic, u32 addr)
 
   /* ... and call arch_entry_h */
   asm ("mov %0, %%ds\n"            /* setup data segment */
-       "ljmp %3, $_start64\n"      /* never returns */
+       "ljmp %3, $_start64i\n"      /* never returns */
        :: "r" (1 << 3),            /* entry 1 (not 0) in gdt */
           "D" (magic),
           "S" (addr),

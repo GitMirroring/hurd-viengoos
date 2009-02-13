@@ -31,7 +31,7 @@
 #include "gdt.h"
 #include "idt.h"
 #include "pic.h"
-#include "timer.h"
+#include "timer-arch.h"
 #include "tss.h"
 #include "boot-modules.h"
 #include "sys.h"
@@ -107,7 +107,7 @@ cmain (uint32_t magic, uint32_t addr)
   uintptr_t efer = x86_64_rdmsr (X86_64_MSR_EFER);
   assert (efer & X86_64_EFER_LMA);
 
-  boot_info = (multiboot_info_t*)(uintptr_t)addr;
+  boot_info = (multiboot_info_t*) ((uintptr_t)addr);
 
   /* panic _should_ try to do something useful even though it is not yet
      initialized */
@@ -189,11 +189,6 @@ cmain (uint32_t magic, uint32_t addr)
 
   /* never reached */
 }
-
-
-/* our stack. NOT boot data. Aligned according to abi conventions */
-char stack[STACK_SIZE] __attribute__((__aligned__(16)));
-
 
 void
 find_components (void)
@@ -216,10 +211,9 @@ find_components (void)
       int i;
       for (i = 0; i < boot_module_count; i++)
 	{
-	  boot_modules[i].start = KERNEL_OFFSET + mod[i].mod_start;
-	  boot_modules[i].end = KERNEL_OFFSET + mod[i].mod_end;
-	  boot_modules[i].command_line
-	    = (char *) KERNEL_OFFSET + mod[i].string;
+	  boot_modules[i].start = phys_to_kv (mod[i].mod_start);
+	  boot_modules[i].end = phys_to_kv (mod[i].mod_end);
+	  boot_modules[i].command_line = phys_to_kv (mod[i].string);
 	}
     }
 }
@@ -255,21 +249,58 @@ memory_configure (void)
 
   if (CHECK_FLAG (mbi->flags, 0))
     {
+      /* phys_to_kv assumes that first_frame and last_frame are set up
+	 correctly.  memory_add changes these.  To avoid triggering an
+	 assert in phys_to_kv, we collect all the regions we will add
+	 and then call memory_add.  */
+      struct
+      {
+	uintptr_t start;
+	uintptr_t end;
+      } regions[3], *region = &regions[0], *r;
+
 #define LOWER_MEMORY_START 0
       if (mbi->mem_lower)
 	{
 	  uintptr_t mem = mbi->mem_lower * 1024;
 	  mem &= ~(PAGESIZE - 1);
-	  memory_add (KERNEL_OFFSET + LOWER_MEMORY_START,
-		      KERNEL_OFFSET + mem - 1);
+
+	  region->start = phys_to_kv (LOWER_MEMORY_START);
+	  region->end = phys_to_kv (LOWER_MEMORY_START + mem - 1);
+	  region ++;
 	}
 #define UPPER_MEMORY_START (1024 * 1024)
       if (mbi->mem_upper)
 	{
 	  uintptr_t mem = mbi->mem_upper * 1024;
 	  mem &= ~(PAGESIZE - 1);
-	  memory_add (KERNEL_OFFSET + UPPER_MEMORY_START,
-		      KERNEL_OFFSET + mem - 1);
+
+	  /* We need to do some acrobatics: physical memory is not
+	     mapped to kernel virtual memory contiguously: the first
+	     2GB of physical memory are mapped to the top 2 GB of
+	     virtual memory and the next 62 GB of physical are mapped
+	     to the first 62 GB of the top 64GB.  We need to do this
+	     because we compile with -mcmodel=kernel.  */
+#define GB (UINT64_C(1) << 30)
+	  if (UPPER_MEMORY_START + mem > 2 * GB)
+	    {
+	      region->start = phys_to_kv (UPPER_MEMORY_START);
+	      region->end = phys_to_kv (2 * GB - 1);
+	      region ++;
+
+	      region->start = phys_to_kv (2 * GB);
+	      region->end = phys_to_kv (UPPER_MEMORY_START + mem - 1);
+	      region ++;
+	    }
+	  else
+	    {
+	      region->start = phys_to_kv (UPPER_MEMORY_START);
+	      region->end = phys_to_kv (UPPER_MEMORY_START + mem - 1);
+	      region ++;
+	    }
+
+	  for (r = &regions[0]; r != region; r ++)
+	    memory_add (r->start, r->end);
 	}
     }
 
@@ -298,9 +329,6 @@ arch_bootstrap (void)
   /* setup pic XXX move to platform */
   pic_init ();
 
-  /* setup timer XXX move to platform */
-  setup_timer ();
-
   /* Reserve the binary.  */
   extern char _kernel_proper_start, _kernel_proper_end;
   if (! memory_reserve ((uintptr_t) &_kernel_proper_start,
@@ -312,6 +340,11 @@ arch_bootstrap (void)
   find_components ();
 
   memory_configure ();
+
+  vm_init ();
+
+  /* Enable interrupts.  */
+  asm ("sti");
 }
 
 

@@ -18,22 +18,27 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#ifndef RM_DEBUG_H
-#define RM_DEBUG_H
+#ifndef VIENGOOS_DEBUG_H
+#define VIENGOOS_DEBUG_H
 
 #include "output.h"
 
 #include <hurd/stddef.h>
 
 /* Invoke kernel debugger.  */
-#ifdef _L4_TEST_ENVIRONMENT
-#define debugger()
-#elif defined(USE_L4)
-#define debugger() asm ("int $3");
-#else
-#define debugger() enter_debugger()
-#endif
+extern void debugger (void);
 
-void enter_debugger (void);
+struct debug_command
+{
+  const char *name;
+  char short_name;
+  const char *help;
+
+  /* An array of strings, NULL terminated.  */
+  void (*function) (int argc, char *argv[]);
+  struct debug_command *next;
+};
+
+extern void debug_register (struct debug_command *command);
 
 #endif

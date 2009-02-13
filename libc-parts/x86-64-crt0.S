@@ -40,7 +40,7 @@ _start:
 	the frame pointer.  In this way, __builtin_return_address
 	works more reliably.  */
 	pushq $0
-	xor %ebp, %ebp
+	xor %rbp, %rbp
 	jmp cmain
 
 	/* Not reached.  */

@@ -127,10 +127,8 @@ serial_init (struct output_driver *device, const char *driver_cfg)
   /* Parity bit.  */
   outb (0x80, UART_LCR);
 
-#if 0
   /* FIXME: How long do we have to wait? */
-  l4_sleep (l4_time_period (L4_WORD_C (100000)));
-#endif
+  nanosleep (UINT64_C (100 * 1000 * 1000));
 
   /* Set baud rate. */
   divider = (2 * UART_SPEED_MAX) / uart_speed;

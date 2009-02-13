@@ -25,5 +25,9 @@ AC_CONFIG_LINKS([
   sysroot/include/viengoos/rpc.h:libviengoos/viengoos/rpc.h
   sysroot/include/viengoos/math.h:libviengoos/viengoos/math.h
   sysroot/include/viengoos/misc.h:libviengoos/viengoos/misc.h
+  sysroot/include/viengoos/debugger.h:libviengoos/viengoos/debugger.h
+
+  sysroot/include/viengoos/bits/ipc.h:libviengoos/viengoos/${arch}/ipc.h
+  sysroot/include/viengoos/bits/debugger.h:libviengoos/viengoos/${arch}/debugger.h
 ])
 

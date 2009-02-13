@@ -20,7 +20,7 @@
 #ifndef X86_64_IDT_H
 #define X86_64_IDT_H X86_64_IDT_H
 
-#include "context.h"
+#include "x86-64.h"
 
 
 void idt_init ();
@@ -51,7 +51,15 @@ void idt_init ();
 #define INT_IRQ14 (IRQ_BASE + 14)
 #define INT_IRQ15 (IRQ_BASE + 15)
 
-
-typedef x86_64_context_t trapframe_t;
+struct interrupt_context
+{
+  uintptr_t num;
+  uintptr_t err;
+  uintptr_t rip;
+  uintptr_t cs;
+  struct rflags rflags;
+  uintptr_t rsp;
+  uintptr_t ss;
+};
 
 #endif

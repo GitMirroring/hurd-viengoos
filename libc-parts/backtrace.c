@@ -76,6 +76,10 @@
 int
 backtrace (void **array, int size)
 {
+#ifdef __x86_64
+  return 0;
+#endif
+
   /* Without the volatile, count ends up either optimized away or in a
      caller saved register before the setjmp.  In either case, if we
      fault, we'll end up returning 0 even if we get some of the

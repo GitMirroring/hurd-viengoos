@@ -35,7 +35,8 @@ patch_files = \
 	05-newlib-newlib-libc-include-machine-setjmp-h.patch \
 	06-newlib-newlib-libc-machine-i386-i386mach-h.patch \
 	07-newlib-newlib-libm-machine-i386-i386mach-h.patch \
-	08-new-newlib-libc-include-inttypes-h.patch
+	08-new-newlib-libc-include-inttypes-h.patch \
+	09-newlib-newlib-libc-machine-x86-64-memcpy-S.patch
 
 # Files to link into newlib's source tree (relative to $(srcdir)/addon)
 addon = \

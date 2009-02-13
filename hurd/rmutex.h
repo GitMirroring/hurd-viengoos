@@ -85,7 +85,11 @@ ss_rmutex_lock (const char *caller, int line, ss_rmutex_t *lockp)
 	  return;
 	}
 
-      assert (lockp->count != 0);
+      if (lockp->count)
+	ss_lock_trace_dump (lockp);
+      assertx (lockp->count != 0,
+	       "owner: "VG_THREAD_ID_FMT"; self: "VG_THREAD_ID_FMT"; count: %d",
+	       lockp->owner, hurd_myself (), lockp->count);
 
       if (lockp->count > 0)
 	/* Note that there are waiters.  */

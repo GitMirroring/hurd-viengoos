@@ -18,12 +18,6 @@
    along with this program.  If not, see
    <http://www.gnu.org/licenses/>.  */
 
-#ifdef USE_L4
-# include <l4.h>
-# include <l4/thread-start.h>
-#endif
-
-#include <hurd/ihash.h>
 #include <viengoos/cap.h>
 #include <hurd/stddef.h>
 #include <viengoos/thread.h>
@@ -34,268 +28,127 @@
 #include "object.h"
 #include "thread.h"
 #include "activity.h"
-#include "zalloc.h"
 #include "messenger.h"
+#include "scheduler.h"
+#include "debug.h"
 #include <hurd/trace.h>
 
-#define THREAD_VERSION 2
-
-/* Number of user thread ids.  */
-#ifndef THREAD_IDS_MAX
-# define THREAD_IDS_MAX 1 << 16
-#endif
-
-/* Thread ids that are in use.  We use one bit per thread id.  */
-/* XXX: We need to save what thread ids are allocated on backing
-   store.  In fact, we need to save pointers to the thread objects as
-   well so that we can restart all the threads when the system
-   restarts.  See comment below for some problems.  */
-static unsigned char thread_ids[THREAD_IDS_MAX / 8];
-/* The next thread id to consider for allocation.  */
-static int thread_id_next;
-
-#define THREAD_ID_BASE (l4_thread_user_base () + 10)
-
-/* When a client invokes us, we need to be able to find its
-   corresponding thread structure.  XXX: This hash is marginally
-   problematic the memory requirement is dynamic.  In a kernel that
-   supported an end point abstraction with protected payload, we
-   wouldn't need this.  */
-static struct hurd_ihash tid_to_thread;
-
-struct thread *
-thread_lookup (vg_thread_id_t threadid)
+static void
+thread_dump (int argc, char *argv[])
 {
-#ifdef USE_L4
-  struct thread *thread = hurd_ihash_find (&tid_to_thread,
-					   l4_thread_no (threadid));
-  if (! thread)
-    debug (1, "(%x) => NULL", threadid);
-  assert (thread);
+  struct thread *thread = current_thread;
 
-  /* Sanity check.  */
-  if (thread->tid != threadid)
-    debug (1, "hash inconsistent: threadid: (%x.%x) "
-	   "!= thread (%llx/0x%p)->tid: (%x.%x)",
-	   l4_thread_no (threadid), l4_version (threadid),
-	   object_to_object_desc ((struct vg_object *) thread)->oid, thread,
-	   l4_thread_no (thread->tid), l4_version (thread->tid));
-  assert (thread->tid == threadid);
+  if (argc > 1)
+    {
+      vg_oid_t oid = strtol (argv[1], NULL, 16);
+      struct vg_object *object
+	= object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+      if (! object)
+	{
+	  printf ("No such object: "VG_OID_FMT"\n", oid);
+	  return;
+	}
 
-  return thread;
-#else
-# warning thread_lookup unimplemented
-  assert (0);
-#endif
+      if (object_type (object) != vg_cap_thread)
+	{
+	  printf (VG_OID_FMT" is a %s, not a thread\n",
+		  oid, vg_cap_type_string (object_type (object)));
+	  return;
+	}
+
+      thread = (struct thread *) object;
+    }
+
+  if (thread)
+    printf (OBJECT_NAME_FMT ":\n",
+	    OBJECT_NAME_PRINTF ((struct vg_object *) thread));
+  else
+    {
+      printf ("NULL\n");
+      return;
+    }
+
+  printf (REGS_FMT"\n"
+	  "\n"
+	  "address space: "VG_CAP_FMT"\n"
+	  "activity: "VG_CAP_FMT"\n"
+	  "exception messenger: "VG_CAP_FMT"\n"
+	  "utcb: "VG_CAP_FMT"\n"
+	  "\n"
+	  "state: %d\n"
+	  "time: %d ns (last payout at %ld.%09ld s)\n"
+	  "total time: %ld.%09ld s\n"
+	  "\n"
+	  "last fault: %"PRIxPTR" (ip: %"PRIxPTR")\n",
+	  REGS_PRINTF (thread),
+	  VG_CAP_PRINTF (&thread->aspace),
+	  VG_CAP_PRINTF (&thread->activity),
+	  VG_CAP_PRINTF (&thread->exception_messenger),
+	  VG_CAP_PRINTF (&thread->utcb),
+	  thread->state,
+	  thread->time,
+	  thread->last_payout / 1000 / 1000 / 1000,
+	  thread->last_payout % (1000 * 1000 * 1000),
+	  thread->total_time / 1000 / 1000 / 1000,
+	  thread->total_time % (1000 * 1000 * 1000),
+	  thread->last_fault, thread->last_fault_ip);
+}
+
+static struct debug_command debug_command =
+  {
+    "thread",
+    't',
+    "Print a thread's state.",
+    thread_dump,
+  };
+
+void
+thread_bootstrap (void)
+{
+  debug_register (&debug_command);
 }
 
 void
 thread_init (struct thread *thread)
 {
-#ifdef USE_L4
-  static bool have_tid_to_thread_hash;
-  if (! have_tid_to_thread_hash)
-    {
-      size_t size = PAGESIZE * 10;
-      void *buffer = (void *) zalloc (size);
-      if (! buffer)
-	panic ("Failed to allocate memory for thread hash.");
-
-      hurd_ihash_init_with_buffer (&tid_to_thread, false, HURD_IHASH_NO_LOCP,
-				   buffer, size);
-
-      have_tid_to_thread_hash = 1;
-    }
-
-  /* Allocate a thread id.  */
-  /* Find the next free thread id starting at thread_id_next.  */
-  int tid;
-  tid = bit_alloc (thread_ids, THREAD_IDS_MAX / 8, thread_id_next);
-  if (tid == -1)
-    panic ("No thread ids left!");
-  thread_id_next = (tid + 1) % THREAD_IDS_MAX;
-  tid = tid + THREAD_ID_BASE;
-
-  thread->tid = l4_global_id (tid, THREAD_VERSION);
-  debug (4, "Allocated thread 0x%x.%x (%llx/%p)",
-	 l4_thread_no (thread->tid), l4_version (thread->tid),
-	 object_to_object_desc ((struct vg_object *) thread)->oid, thread);
-
-  bool had_value;
-  error_t err = hurd_ihash_replace (&tid_to_thread, tid, thread,
-				    &had_value, NULL);
-  assertx (err == 0, "%d", err);
-  assert (had_value == false);
+  thread_arch_init (thread);
 
   thread->init = true;
-#else
-# warning thread_init unimplemented
-  assert (0);
-#endif
 }
 
 void
 thread_deinit (struct activity *activity, struct thread *thread)
 {
-#ifdef USE_L4
-  debug (4, "Destroying thread 0x%x.%x",
-	 l4_thread_no (thread->tid), l4_version (thread->tid));
+  debug (4, "Destroying thread " OBJECT_NAME_FMT,
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread));
 
   if (! thread->init)
     return;
 
-  if (thread->commissioned)
-    thread_decommission (thread);
-
-  /* Free the thread id.  */
-  bit_dealloc (thread_ids,
-	       l4_thread_no (thread->tid) - THREAD_ID_BASE);
-
-  int removed = hurd_ihash_remove (&tid_to_thread,
-				   l4_thread_no (thread->tid));
-  assert (removed);
+  thread_suspend (thread);
+  thread_arch_deinit (thread);
 
   thread->init = false;
-#else
-# warning thread_deinit unimplemented
-  assert (0);
-#endif
-}
-
-/* FIXME:
-   Saving and restoring register state.
-
-   Here's the plan: when a thread is decommissioned, we do a space
-   control and bring the thread into our own address space.  Then we
-   do an exregs to get its register state.  We need then need to set
-   the thread running to grab its floating point state.  Also, we need
-   to copy the utcb.  We can do the same in reverse when commissioning
-   a thread.
-
-   There is one complication: if a thread is targetting by an IPC,
-   then we don't get a fault!  The simpliest solution appears to be to
-   keep the kernel state around.  And when the system starts to
-   restart all threads.  (Just restarting threads in the receive phase
-   is not enough: when another thread does a send, the thread should
-   block.)  */
-
-void
-thread_commission (struct thread *thread)
-{
-#if USE_L4
-  assert (! thread->commissioned);
-
-  if (! thread->init)
-    thread_init (thread);
-
-  debug (5, "Commissioning thread 0x%x.%x",
-	 l4_thread_no (thread->tid), l4_version (thread->tid));
-
-  /* Create the AS.  */
-  uintptr_t ret;
-  ret = l4_thread_control (thread->tid, thread->tid,
-			   l4_myself (), l4_nilthread, (void *) -1);
-  if (! ret)
-    panic ("Could not create thread (id=%x.%x): %s",
-	   l4_thread_no (thread->tid), l4_version (thread->tid),
-	   l4_strerror (l4_error_code ()));
-
-  uintptr_t control;
-  ret = l4_space_control (thread->tid, l4_nilthread,
-			  l4_fpage_log2 (KIP_BASE,
-					 l4_kip_area_size_log2 ()),
-			  l4_fpage (UTCB_AREA_BASE,
-				    UTCB_AREA_SIZE),
-			  l4_anythread, &control);
-  if (! ret)
-    panic ("Could not create address space: %s",
-	   l4_strerror (l4_error_code ()));
-
-  ret = l4_thread_control (thread->tid, thread->tid,
-			   l4_myself (),
-			   l4_myself (),
-			   (void *) UTCB_AREA_BASE);
-  if (! ret)
-    {
-      int err = l4_error_code ();
-      panic ("Failed to create thread %x.%x: %s (%d)",
-	     l4_thread_no (thread->tid), l4_version (thread->tid),
-	     l4_strerror (err), err);
-    }
-
-  /* XXX: Restore the register state!  (See comment above for the
-     plan.)  */
-
-  thread->commissioned = 1;
-#else
-# warning thread_commision: Unimplemented.
-  assert (0);
-#endif
-}
-
-void
-thread_decommission (struct thread *thread)
-{
-#if USE_L4
-  assert (thread->commissioned);
-
-  debug (5, "Decommissioning thread 0x%x.%x",
-	 l4_thread_no (thread->tid), l4_version (thread->tid));
-
-  /* XXX: Save the register state!  (See comment above for the
-     plan.)  */
-
-  l4_thread_id_t tid = thread->tid;
-  uintptr_t ret;
-  ret = l4_thread_control (tid, l4_nilthread,
-			   l4_nilthread, l4_nilthread, (void *) -1);
-  if (! ret)
-    panic ("Failed to delete main thread %x.%x",
-	   l4_thread_no (tid), l4_version (tid));
-
-  thread->commissioned = 0;
-#else
-# warning thread_decommision: Unimplemented.
-  assert (0);
-#endif
-}
-
-static void
-control_to_string (uintptr_t control, char string[33])
-{
-#if 0
-  int i = 0;
-  string[i ++] = (control & _L4_XCHG_REGS_DELIVER) ? 'd' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_SET_HALT) ? 'h' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_SET_PAGER) ? 'p' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_SET_USER_HANDLE) ? 'u' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_SET_FLAGS) ? 'f' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_SET_IP) ? 'i' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_SET_SP) ? 's' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_CANCEL_SEND) ? 'S' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_CANCEL_RECV) ? 'R' : '-';
-  string[i ++] = (control & _L4_XCHG_REGS_HALT) ? 'H' : '-';
-  string[i] = 0;
-#endif
 }
 
 error_t
 thread_exregs (struct activity *principal,
 	       struct thread *thread, uintptr_t control,
 	       struct vg_cap aspace,
-	       uintptr_t flags, struct vg_cap_properties properties,
+	       uintptr_t aspace_flags, struct vg_cap_properties properties,
 	       struct vg_cap activity,
 	       struct vg_cap utcb,
 	       struct vg_cap exception_messenger,
 	       uintptr_t *sp, uintptr_t *ip,
-	       uintptr_t *eflags, uintptr_t *user_handle)
+	       uintptr_t *flags, uintptr_t *user_handle)
 {
-#if USE_L4
+  if (! thread->init)
+    thread_init (thread);
+
   if ((control & ~(VG_EXREGS_SET_REGS
 		   | VG_EXREGS_GET_REGS
 		   | VG_EXREGS_START
-		   | VG_EXREGS_STOP
-		   | VG_EXREGS_ABORT_IPC)))
+		   | VG_EXREGS_STOP)))
     {
       debug (1, "Control word contains invalid bits");
       return EINVAL;
@@ -305,7 +158,7 @@ thread_exregs (struct activity *principal,
     vg_cap_copy_x (principal,
 		   VG_ADDR_VOID, &thread->aspace, VG_ADDR_VOID,
 		   VG_ADDR_VOID, aspace, VG_ADDR_VOID,
-		   flags, properties);
+		   aspace_flags, properties);
 
   if ((control & VG_EXREGS_SET_ACTIVITY))
     vg_cap_copy_simple
@@ -325,145 +178,43 @@ thread_exregs (struct activity *principal,
        VG_ADDR_VOID, &thread->exception_messenger, VG_ADDR_VOID,
        VG_ADDR_VOID, exception_messenger, VG_ADDR_VOID);
 
-  if (thread->commissioned)
+#define CONCAT(a, b) a##b
+#define CONCAT3(a, b, c) a##b##c
+#define ALTER(FIELD, field)				\
+  {							\
+    uintptr_t t = CONCAT (thread_, field) (thread);	\
+    if ((control & CONCAT(VG_EXREGS_SET_, FIELD)))	\
+      CONCAT3 (thread_, field, _set) (thread, *field);	\
+    if ((control & VG_EXREGS_GET_REGS))			\
+      *field = t;					\
+  }
+  ALTER(SP, sp)
+  ALTER(IP, ip)
+  ALTER(FLAGS, flags)
+  ALTER(USER_HANDLE, user_handle)
+
+  if ((control & VG_EXREGS_SET_RUNNABLE))
     {
-      l4_thread_id_t tid = thread->tid;
-
-      /* Clear hurd specific bits so that l4_exchange_registers works.  */
-      control = control & ~(VG_EXREGS_SET_ACTIVITY | VG_EXREGS_SET_ASPACE);
-
-      do_debug (4)
-	{
-	  char string[33];
-	  control_to_string (control, string);
-	  debug (0, "Calling exregs on %x with control: %s (%x)",
-		 tid, string, control);
-	}
-
-      uintptr_t dummy = 0;
-      l4_thread_id_t targ = tid;
-      _L4_exchange_registers (&targ,
-			      &control, sp, ip, eflags,
-			      user_handle, &dummy);
-      if (targ == l4_nilthread)
-	/* XXX: This can happen if the user changes a thread's pager.
-	   We could change it back.  */
-	{
-	  int err = l4_error_code ();
-	  debug (0, "Failed to exregs %x: %s (%d)",
-		 tid, l4_strerror (err), err);
-	  return EINVAL;
-	}
-
-      do_debug (4)
-	{
-	  char string[33];
-	  control_to_string (control, string);
-	  debug (0, "exregs on %x returned control: %s (%x)",
-		 tid, string, control);
-	}
-    }
-  else
-    {
-      uintptr_t t = thread->sp;
-      if ((control & VG_EXREGS_SET_SP))
-	thread->sp = *sp;
-      if ((control & VG_EXREGS_GET_REGS))
-	*sp = t;
-
-      t = thread->ip;
-      if ((control & VG_EXREGS_SET_IP))
-	thread->ip = *ip;
-      if ((control & VG_EXREGS_GET_REGS))
-	*ip = t;
-
-      t = thread->eflags;
-      if ((control & VG_EXREGS_SET_EFLAGS))
-	thread->eflags = *eflags;
-      if ((control & VG_EXREGS_GET_REGS))
-	*eflags = t;
-
-      t = thread->user_handle;
-      if ((control & VG_EXREGS_SET_USER_HANDLE))
-	thread->user_handle = *user_handle;
-      if ((control & VG_EXREGS_GET_REGS))
-	*user_handle = t;
-
-      if ((control & VG_EXREGS_START) == VG_EXREGS_START)
+      if ((control & VG_EXREGS_RUNNABLE))
 	{
 	  struct vg_object *a = vg_cap_to_object (principal, &thread->activity);
 	  if (! a)
+	    debug (0, "Thread not schedulable: no activity");
+	  else
 	    {
-	      debug (0, "Thread not schedulable: no activity");
-	      return 0;
-	    }
-
-	  struct object_desc *desc = object_to_object_desc (a);
-	  if (! vg_cap_types_compatible (desc->type, vg_cap_activity))
-	    {
-	      debug (0, "Thread not schedulable: activity slot contains a %s",
-		     vg_cap_type_string (desc->type));
-	      return 0;
-	    }
-
-	  thread_commission (thread);
-	  debug (4, "Starting thread %x",
-		 thread->tid);
-
-	  l4_thread_id_t tid = thread->tid;
-
-	  uintptr_t c = _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP
-	    | _L4_XCHG_REGS_SET_FLAGS | _L4_XCHG_REGS_SET_USER_HANDLE
-	    | _L4_XCHG_REGS_SET_HALT;
-
-	  if ((control & VG_EXREGS_STOP) == VG_EXREGS_STOP)
-	    c |= _L4_XCHG_REGS_HALT;
-	  if ((control & VG_EXREGS_ABORT_SEND) == VG_EXREGS_ABORT_SEND)
-	    c |= _L4_XCHG_REGS_CANCEL_SEND;
-	  if ((control & VG_EXREGS_ABORT_RECEIVE)
-	      == VG_EXREGS_ABORT_RECEIVE)
-	    c |= _L4_XCHG_REGS_CANCEL_RECV;
-
-	  l4_thread_id_t targ = tid;
-	  uintptr_t sp = thread->sp;
-	  uintptr_t ip = thread->ip;
-	  uintptr_t eflags = thread->eflags;
-	  uintptr_t user_handle = thread->user_handle;
-	  uintptr_t dummy = 0;
-
-	  do_debug (4)
-	    {
-	      char string[33];
-	      control_to_string (c, string);
-	      debug (0, "Calling exregs on %x with control: %s (%x)",
-		     tid, string, c);
-	    }
-	  _L4_exchange_registers (&targ, &c,
-				  &sp, &ip, &eflags, &user_handle,
-				  &dummy);
-	  if (targ == l4_nilthread)
-	    /* XXX: This can happen if the user changes a thread's
-	       pager.  We could change it back.  */
-	    {
-	      int err = l4_error_code ();
-	      debug (0, "Failed to exregs %x: %s (%d)",
-		     tid, l4_strerror (err), err);
-	      return EINVAL;
-	    }
-	  do_debug (4)
-	    {
-	      char string[33];
-	      control_to_string (c, string);
-	      debug (0, "exregs on %x returned control: %s (%x)",
-		     tid, string, control);
+	      struct object_desc *desc = object_to_object_desc (a);
+	      if (! vg_cap_types_compatible (desc->type, vg_cap_activity))
+		debug (0, "Thread not schedulable: "
+		       "activity slot contains a %s",
+		       vg_cap_type_string (desc->type));
+	      else
+		thread_make_runnable (thread);
 	    }
 	}
+      else
+	thread_suspend (thread);
     }
 
-#else
-# warning thread_exregs: unimplemented
-  assert (0);
-#endif
   return 0;
 }
 
@@ -473,20 +224,13 @@ thread_activate (struct activity *activity,
 		 struct messenger *messenger,
 		 bool may_block)
 {
-#if USE_L4
+  assert (thread->init);
   assert (messenger);
   assert (object_type ((struct vg_object *) messenger) == vg_cap_messenger);
 
 
-  uintptr_t ip = 0;
-  uintptr_t sp = 0;
-  {
-    uintptr_t c = _L4_XCHG_REGS_DELIVER;
-    l4_thread_id_t targ = thread->tid;
-    uintptr_t dummy = 0;
-    _L4_exchange_registers (&targ, &c,
-			    &sp, &ip, &dummy, &dummy, &dummy);
-  }
+  uintptr_t ip = thread_ip (thread);
+  uintptr_t sp = thread_sp (thread);
 
   struct vg_utcb *utcb
     = (struct vg_utcb *) vg_cap_to_object (activity, &thread->utcb);
@@ -499,8 +243,9 @@ thread_activate (struct activity *activity,
 
       do_debug (4)
 	as_dump_from (activity, &thread->aspace, "");
-      debug (0, "Malformed thread (%x): no utcb (ip: %x, sp: %x)",
-	     thread->tid, ip, sp);
+      debug (0, "Malformed thread ("OBJECT_NAME_FMT"): "
+	     "no utcb (ip: %"PRIxPTR", sp: %"PRIxPTR")",
+	     OBJECT_NAME_PRINTF ((struct vg_object *) thread), ip, sp);
       return false;
     }
 
@@ -514,7 +259,7 @@ thread_activate (struct activity *activity,
   if (utcb->activated_mode)
     {
       debug (0, "Deferring exception delivery: thread in activated mode!"
-	     "(sp: %x, ip: %x)", sp, ip);
+	     "(sp: %"PRIxPTR", ip: %"PRIxPTR")", sp, ip);
 
       if (! may_block)
 	return false;
@@ -528,8 +273,8 @@ thread_activate (struct activity *activity,
       return true;
     }
 
-  debug (5, "Activating %x (ip: %p; sp: %p)",
-	 thread->tid, (void *) ip, (void *) sp);
+  debug (5, "Activating "OBJECT_NAME_FMT" (ip: %"PRIxPTR"; sp: %"PRIxPTR")",
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread), ip, sp);
 
   utcb->protected_payload = messenger->protected_payload;
   utcb->messenger_id = messenger->id;
@@ -544,45 +289,13 @@ thread_activate (struct activity *activity,
       utcb->inline_cap_count = messenger->inline_cap_count;
     }
 
-  uintptr_t c = VG_EXREGS_STOP | _L4_XCHG_REGS_DELIVER
-    | _L4_XCHG_REGS_CANCEL_SEND | _L4_XCHG_REGS_CANCEL_RECV;
-  do_debug (4)
-    {
-      char string[33];
-      control_to_string (c, string);
-      debug (0, "Calling exregs on %x with control: %s (%x)",
-	     thread->tid, string, c);
-    }
-  l4_thread_id_t targ = thread->tid;
-  sp = 0;
-  ip = 0;
-  uintptr_t dummy = 0;
-  _L4_exchange_registers (&targ, &c,
-			  &sp, &ip, &dummy, &dummy, &dummy);
-  if (targ == l4_nilthread)
-    /* XXX: This can happen if the user changes a thread's
-       pager.  We could change it back.  */
-    {
-      int err = l4_error_code ();
-      debug (0, "Failed to exregs %x: %s (%d)",
-	     thread->tid, l4_strerror (err), err);
-      return false;
-    }
-  do_debug (4)
-    {
-      char string[33];
-      control_to_string (c, string);
-      debug (0, "exregs on %x returned control: %s (%x)",
-	     thread->tid, string, c);
-    }
-
   utcb->activated_mode = 1;
 
   if (utcb->activation_handler_ip <= ip
       && ip < utcb->activation_handler_end)
     /* Thread is transitioning.  Don't save sp and ip.  */
     {
-      debug (0, "Fault while interrupt in transition (ip: %x)!",
+      debug (0, "Fault while interrupt in transition (ip: %"PRIxPTR")!",
 	     ip);
       utcb->interrupt_in_transition = 1;
     }
@@ -593,41 +306,15 @@ thread_activate (struct activity *activity,
       utcb->saved_ip = ip;
     }
 
-  c = VG_EXREGS_START | _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP;
-  sp = utcb->activation_handler_sp;
-  ip = utcb->activation_handler_ip;
-  targ = thread->tid;
-  do_debug (4)
-    {
-      char string[33];
-      control_to_string (c, string);
-      debug (0, "Calling exregs on %x with control: %s (%x)",
-	     thread->tid, string, c);
-    }
-  _L4_exchange_registers (&targ, &c,
-			  &sp, &ip,
-			  &dummy, &dummy, &dummy);
-  if (targ == l4_nilthread)
-    /* XXX: This can happen if the user changes a thread's
-       pager.  We could change it back.  */
-    {
-      int err = l4_error_code ();
-      debug (0, "Failed to exregs %x: %s (%d)",
-	     thread->tid, l4_strerror (err), err);
-      return false;
-    }
-  do_debug (4)
-    {
-      char string[33];
-      control_to_string (c, string);
-      debug (0, "exregs on %x returned control: %s (%x)",
-	     thread->tid, string, c);
-    }
+  thread_ip_set (thread, utcb->activation_handler_ip);
+  thread_sp_set (thread, utcb->activation_handler_sp);
 
-#else
-# warning thread_activate: unimplemented
-  assert (0);
-#endif
+  debug (5, "%p activated thread.  Setting ip to %"PRIxPTR", sp to %"PRIxPTR,
+	 __builtin_return_address (0), thread_ip (thread), thread_sp (thread));
+
+  /* Make it eligible for CPU time.  */
+  thread_make_runnable (thread);
+
   return true;
 }
 
@@ -642,8 +329,8 @@ thread_raise_exception (struct activity *activity,
   if (! handler)
     {
       backtrace_print ();
-      debug (0, "Thread "VG_THREAD_ID_FMT" has no exception handler.",
-	     thread->tid);
+      debug (0, "Thread "OBJECT_NAME_FMT" has no exception handler.",
+	     OBJECT_NAME_PRINTF ((struct vg_object *) thread));
     }
   else if (object_type ((struct vg_object *) handler) != vg_cap_messenger)
     debug (0, "%s is not a valid exception handler.",
@@ -664,8 +351,8 @@ thread_deliver_pending (struct activity *activity,
     = (struct vg_utcb *) vg_cap_to_object (activity, &thread->utcb);
   if (! utcb)
     {
-      debug (0, "Malformed thread ("VG_THREAD_ID_FMT"): no utcb",
-	     thread->tid);
+      debug (0, "Malformed thread ("OBJECT_NAME_FMT"): no utcb",
+	     OBJECT_NAME_PRINTF ((struct vg_object *) thread));
       return;
     }
 

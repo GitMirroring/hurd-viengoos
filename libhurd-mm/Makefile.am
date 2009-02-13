@@ -22,7 +22,7 @@ if ARCH_IA32
   ARCH_SOURCES = ia32-exception-entry.S
 endif
 if ARCH_X86_64
-  ARCH_SOURCES = x86-64-exception-entry.S
+  ARCH_SOURCES = ia32-exception-entry.S
 endif
 
 if ENABLE_TESTS

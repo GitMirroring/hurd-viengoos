@@ -91,6 +91,9 @@ now (void)
   struct timeval t;
   struct timezone tz;
 
+  /* XXX */
+  return 0;
+
   if (gettimeofday( &t, &tz ) == -1)
     return 0;
   return (t.tv_sec * 1000000ULL + t.tv_usec);
@@ -259,6 +262,9 @@ main (int argc, char *argv[])
       thread[i] = process_spawn (activities[i],
 				 modules[i].start, modules[i].end,
 				 argv, env, false);
+      struct vg_object_name name;
+      strncpy (&name.name[0], modules[i].name, sizeof (name.name));
+      vg_object_name (VG_ADDR_VOID, thread[i], name);
     }
 
   /* Free the memory used by the binaries.  XXX: Also free the folios
@@ -306,7 +312,7 @@ main (int argc, char *argv[])
 		     modules[i].name, modules[i].delay,
 		     modules[i].delay - (int) ((start - epoch) / 1000000ULL));
 
-	      if (modules[i].delay * 1000000ULL < start - epoch)
+	      if (/* XXX */ 1 || modules[i].delay * 1000000ULL < start - epoch)
 		{
 		  started ++;
 		  modules[i].delay = -1U;

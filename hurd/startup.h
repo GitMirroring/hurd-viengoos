@@ -100,6 +100,11 @@ struct hurd_startup_data
   /* The program header.  */
   void *phdr;
   size_t phdr_len;
+
+  /* A read-only capability to a page containing two 64-bit words.
+     The first corresponds to the number of nano seconds since boot
+     and the second to the update rate in Hz.  */
+  vg_addr_t mapped_time;
 };
 
 

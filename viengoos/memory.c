@@ -33,11 +33,6 @@
 # include <sys/mman.h>
 #endif
 
-#ifdef USE_L4
-# include <l4.h>
-# include "sigma0.h"
-#endif
-
 /* This can account 4G pages * 4k = 16TB of memory.  */
 uint32_t memory_total;
 
@@ -86,11 +81,12 @@ bool
 memory_reserve (uintptr_t start, uintptr_t end,
 		enum memory_reservation type)
 {
+  int d = 5;
   assert (start < end);
 
   struct region region = { start, end };
 
-  debug (5, "Reserving region 0x%"PRIxPTR"-0x%"PRIxPTR" (%d)",
+  debug (d, "Reserving region 0x%"PRIxPTR"-0x%"PRIxPTR" (%d)",
 	 start, end, type);
 
   /* Check for overlap.  */
@@ -98,7 +94,7 @@ memory_reserve (uintptr_t start, uintptr_t end,
     = hurd_btree_reservation_find (&reservations, &region);
   if (overlap)
     {
-      debug (5, "Region 0x%"PRIxPTR"-0x%"PRIxPTR" overlaps "
+      debug (d, "Region 0x%"PRIxPTR"-0x%"PRIxPTR" overlaps "
 	     "with region 0x%"PRIxPTR"-0x%"PRIxPTR,
 	     start, end, overlap->region.start, overlap->region.end);
       return false;
@@ -133,7 +129,7 @@ memory_reserve (uintptr_t start, uintptr_t end,
 	  && right->type == type)
 	/* We can coalesce with RIGHT.  */
 	{
-	  debug (5, "Coalescing with region 0x%"PRIxPTR"-0x%"PRIxPTR,
+	  debug (d, "Coalescing with region 0x%"PRIxPTR"-0x%"PRIxPTR,
 		 right->region.start, right->region.end);
 	  right->region.start = start;
 	  coalesced = 1;
@@ -145,7 +141,7 @@ memory_reserve (uintptr_t start, uintptr_t end,
 	  && left->type == type)
 	/* We can coalesce with LEFT.  */
 	{
-	  debug (5, "Coalescing with region 0x%"PRIxPTR"-0x%"PRIxPTR,
+	  debug (d, "Coalescing with region 0x%"PRIxPTR"-0x%"PRIxPTR,
 		 left->region.start, left->region.end);
 
 	  if (right)
@@ -242,7 +238,7 @@ memory_add (uintptr_t start, uintptr_t end)
   assert ((start & (PAGESIZE - 1)) == 0);
   assert ((end & (PAGESIZE - 1)) == (PAGESIZE - 1));
 
-  debug (5, "Request to add physical memory 0x%"PRIxPTR"-0x%"PRIxPTR"",
+  debug (0, "Request to add physical memory 0x%"PRIxPTR"-0x%"PRIxPTR"",
 	 start, end);
 
   if (start == 0)
@@ -256,16 +252,31 @@ memory_add (uintptr_t start, uintptr_t end)
   if (first || start < first_frame)
     first_frame = start;
   if (first || end - (PAGESIZE - 1) > last_frame)
-    last_frame = end - (PAGESIZE - 1);
+    {
+      debug (0, "Extending last frame from %p to %p",
+	     last_frame, end - (PAGESIZE - 1));
+      /* XXX: Grub2 reports the wrong ranges.  This is another
+	 workaround when memory is freed later (e.g., when freeing the
+	 multboot info record).  */
+      if (! object_descs)
+	last_frame = end - (PAGESIZE - 1);
+      else
+	end = last_frame;
+    }
 
   uintptr_t start_reservation;
   uintptr_t end_reservation;
 
   while (start < end)
     {
+      debug (5, "Considering %"PRIxPTR" (%"PRIxPTR")", start, end);
+
       if (! memory_is_reserved (start, end,
 				&start_reservation, &end_reservation))
-	start_reservation = end_reservation = end + 1;
+	{
+	  debug (5, "Not reserved");
+	  start_reservation = end_reservation = end + 1;
+	}
       else
 	/* Round the start of the reservation down.  */
 	{
@@ -284,7 +295,7 @@ memory_add (uintptr_t start, uintptr_t end)
 	}
 
       /* Set START to first page after the end of the reservation.  */
-      start = (end_reservation + PAGESIZE - 1)
+      start = (end_reservation + 1 + PAGESIZE - 1)
 	& ~(PAGESIZE - 1);
     }
 }
@@ -344,7 +355,7 @@ memory_frame_allocate (struct activity *activity)
 	  assert (object_type ((struct vg_object *) desc->activity)
 		  == vg_cap_activity_control);
 	  assert (! desc->dirty || desc->policy.discardable);
-	  assert (! desc->mapped);
+	  assert (! object_is_mapped (desc));
 
 	  debug (5, "Reusing OID " VG_OID_FMT " (%s)",
 		 VG_OID_PRINTF (desc->oid), vg_cap_type_string (desc->type));

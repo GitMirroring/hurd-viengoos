@@ -22,10 +22,10 @@
 #include <config.h>
 #endif
 
-//#include "mutex.h"
+#include "mutex.h"
 
 #ifndef NDEBUG
-//struct ss_lock_trace ss_lock_trace[SS_LOCK_TRACE_COUNT];
+struct ss_lock_trace ss_lock_trace[SS_LOCK_TRACE_COUNT];
 int ss_lock_trace_count;
 #endif
 
@@ -35,28 +35,27 @@ int ss_lock_trace_count;
 #include <string.h>
 #include <stdlib.h>
 
-//#include <hurd/startup.h>
+#include <hurd/startup.h>
 #include <hurd/stddef.h>
 #include <viengoos/thread.h>
-//#include <hurd/as.h>
+#include <hurd/as.h>
 
-//#include <process-spawn.h>
+#include <process-spawn.h>
 
 #include "arch.h"
 #include "viengoos.h"
-//#include "sigma0.h"
 #include "memory.h"
 #include "boot-modules.h"
-//#include "cap.h"
-//#include "object.h"
-//#include "activity.h"
-//#include "thread.h"
-//#include "server.h"
+#include "cap.h"
+#include "object.h"
+#include "activity.h"
+#include "thread.h"
+#include "server.h"
 #include "shutdown.h"
 #include "output.h"
 #include "zalloc.h"
 #include "ager.h"
-
+#include "scheduler.h"
 
 #define BUG_ADDRESS	"<bug-hurd@gnu.org>"
 
@@ -167,10 +166,11 @@ parse_args (int argc, char *argv[])
     }
 }
 
+#include "page-tables.h"
+
 struct thread *
 system_task_load (void)
 {
-#if 0
   const char *const argv[] = { boot_modules[0].command_line, NULL };
   struct thread *thread;
   thread = process_spawn (VG_ADDR_VOID,
@@ -183,55 +183,6 @@ system_task_load (void)
   memory_reservation_clear (memory_reservation_system_executable);
 
   return thread;
-#endif
-  return 0;
-}
-
-void
-ager_start (void)
-{
-#if 0
-  const int stack_size = PAGESIZE * 32;
-  void *stack = (void *) zalloc (stack_size);
-  /* XXX: We assume the stack grows down.  */
-  void *sp = stack + stack_size;
-
-  /* Push the return address onto the stack.  */
-  /* XXX: We assume the stack grows down and we assume that the stack
-     has the normal x86 layout.  */
-  sp -= sizeof (uintptr_t);
-  * (uintptr_t *) sp = 0;
-
-  l4_thread_id_t tid = l4_global_id (l4_thread_no (l4_myself ()) + 1,
-				     l4_version (l4_myself ()));
-
-  int ret = l4_thread_control (tid, l4_myself (),
-			       l4_myself (),
-			       l4_myself (),
-			       (void *) _L4_utcb_base () + l4_utcb_size ());
-  if (! ret)
-    panic ("Could not create ager thread (id=%x.%x): %s",
-	   l4_thread_no (tid), l4_version (tid),
-	   l4_strerror (l4_error_code ()));
-
-  
-  debug (1, "Created ager: %x", tid);
-
-  ager_tid = tid;
-
-  l4_thread_id_t targ = tid;
-  uintptr_t control = _L4_XCHG_REGS_CANCEL_IPC
-    | _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP;
-  uintptr_t dummy = 0;
-  uintptr_t sp_arg = (uintptr_t) sp;
-  uintptr_t ip = (uintptr_t) ager_loop;
-  _L4_exchange_registers (&targ, &control, &sp_arg, &ip,
-			  &dummy, &dummy, &dummy);
-  if (targ == l4_nilthread)
-    panic ("Failed to start ager thread (id=%x.%x): %s",
-	   l4_thread_no (tid), l4_version (tid),
-	   l4_strerror (l4_error_code ()));
-#endif
 }
 
 static void bootstrap (void) __attribute__ ((noinline));
@@ -239,60 +190,10 @@ static void bootstrap (void) __attribute__ ((noinline));
 static void
 bootstrap (void)
 {
-#if 0
   object_init ();
-
-  ager_start ();
 
   /* Load the system task.  */
   struct thread *thread = system_task_load ();
-
-#if 0
-  /* Discard every second page to try and catch out of bounds errors.
-     After this point, there will be no unallocated frames that are
-     consecutive in memory.  */
-  int discarded = 0;
-
-  void discard (void *f)
-  {
-    l4_flush (l4_fpage ((l4_word_t) f, PAGESIZE));
-    discarded ++;
-  }
-
-
-  uintptr_t size;
-  for (size = 1 << (sizeof (uintptr_t) * 8 - 1); size > PAGESIZE; size >>= 1)
-    {
-      void *chunk;
-      while ((chunk = zalloc (size)))
-	{
-	  void *f = chunk;
-	  void *end = chunk + size;
-
-	  /* Discard the first page.  */
-	  discard (f);
-	  f += PAGESIZE;
-
-	  while (end - f >= 2 * PAGESIZE)
-	    {
-	      /* Release the second.  */
-	      zfree (f, PAGESIZE);
-	      f += PAGESIZE;
-
-	      discard (f);
-	      f += PAGESIZE;
-	    }
-
-	  if (f < end)
-	    {
-	      assert (f + PAGESIZE == end);
-	      discard (f);
-	    }
-	}
-    }
-
-  debug (0, DEBUG_BOLD ("Discarded %d pages"), discarded);
-#endif
 
   /* MEMORY_TOTAL is the total number of frames in the system.  We
      need to know the number of frames that are available to user
@@ -300,12 +201,18 @@ bootstrap (void)
      already allocated to activities.  So far, there is only the root
      activity.  */
   memory_total = zalloc_memory + root_activity->frames_total;
-#endif
+
+  timer_bootstrap ();
+  scheduler_bootstrap ();
+  thread_bootstrap ();
+  ager_bootstrap ();
 }
 
 int
 main (int argc, char *argv[])
 {
+  printf ("In main\n");
+
   parse_args (argc, argv);
 
   debug (1, "%s " PACKAGE_VERSION, program_name); /* print hello message */
@@ -315,11 +222,6 @@ main (int argc, char *argv[])
   /* Bootstrap the system.  */
   bootstrap ();
 
-  panic ("unfinished\n");
-
-  // TODO
-#if 0
-  /* And, start serving requests.  */
-  server_loop ();
-#endif
+  schedule (NULL);
+  thread_resume ();
 }

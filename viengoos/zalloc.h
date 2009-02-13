@@ -33,7 +33,8 @@ extern uintptr_t zalloc_memory;
 void zfree (uintptr_t block, uintptr_t size);
 
 /* Allocate a block of memory of size SIZE.  SIZE must be a multiple
-   of the system's minimum page size. */
+   of the system's minimum page size.  Clears the allocated
+   memory.  */
 uintptr_t zalloc_internal (uintptr_t size);
 
 static inline uintptr_t

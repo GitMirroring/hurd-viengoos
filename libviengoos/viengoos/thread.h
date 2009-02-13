@@ -28,7 +28,7 @@ typedef l4_thread_id_t vg_thread_id_t;
 #  include <stdint.h>
 #  include <inttypes.h>
 typedef uint64_t vg_thread_id_t;
-#  define vg_niltid (UINT64_C (-1))
+#  define vg_niltid (UINT64_C (0))
 #  define VG_THREAD_ID_FMT "%"PRIx64
 # endif
 
@@ -102,7 +102,7 @@ struct vg_utcb
 	};
       };
 
-      char data[256];
+      char generic_data[256];
     };
   };
 
@@ -115,10 +115,11 @@ struct vg_utcb
       {
       };
 
-      char data[256];
+      char arch_specific_data[256];
     };
   };
 };
+build_assert (offsetof (struct vg_utcb, arch_specific_data) == 256);
 
 /* A thread object's user accessible capability slots.  */
 enum
@@ -157,47 +158,38 @@ typedef vg_addr_t vg_thread_t;
 
 #include <viengoos/rpc.h>
 
-// XXX move elsewhere?
-#ifndef USE_L4
-#define _L4_XCHG_REGS_HALT		(0x0001)
-#define _L4_XCHG_REGS_CANCEL_RECV	(0x0002)
-#define _L4_XCHG_REGS_CANCEL_SEND	(0x0004)
-#define _L4_XCHG_REGS_SET_SP		(0x0008)
-#define _L4_XCHG_REGS_SET_IP		(0x0010)
-#define _L4_XCHG_REGS_SET_FLAGS		(0x0020)
-#define _L4_XCHG_REGS_SET_USER_HANDLE	(0x0040)
-#define _L4_XCHG_REGS_SET_HALT		(0x0100)
-#define _L4_XCHG_REGS_DELIVER		(0x0200)
-#endif
-
 enum
 {
-  VG_EXREGS_SET_UTCB = 0x2000,
-  VG_EXREGS_SET_EXCEPTION_MESSENGER = 0x1000,
-  VG_EXREGS_SET_ASPACE = 0x800,
-  VG_EXREGS_SET_ACTIVITY = 0x400,
-  VG_EXREGS_SET_SP = _L4_XCHG_REGS_SET_SP,
-  VG_EXREGS_SET_IP = _L4_XCHG_REGS_SET_IP,
-  VG_EXREGS_SET_SP_IP = _L4_XCHG_REGS_SET_SP | _L4_XCHG_REGS_SET_IP,
-  VG_EXREGS_SET_EFLAGS = _L4_XCHG_REGS_SET_FLAGS,
-  VG_EXREGS_SET_USER_HANDLE = _L4_XCHG_REGS_SET_USER_HANDLE,
+  /* Return the thread's state.  */
+  VG_EXREGS_GET_REGS = 1 << 0,
+
+  /* If VG_EXREGS_SET_RUNNABLE is set, sets the thread's runnable
+     state to the value of the VG_EXREGS_RUNNABLE flag.  */
+  VG_EXREGS_SET_RUNNABLE = 1 << 1,
+  VG_EXREGS_RUNNABLE = 1 << 2,
+
+  VG_EXREGS_START = VG_EXREGS_SET_RUNNABLE | VG_EXREGS_RUNNABLE,
+  VG_EXREGS_STOP = VG_EXREGS_SET_RUNNABLE,
+  
+  VG_EXREGS_SET_SP = 1 << 3,
+  VG_EXREGS_SET_IP = 1 << 4,
+  VG_EXREGS_SET_SP_IP = VG_EXREGS_SET_SP | VG_EXREGS_SET_IP,
+  VG_EXREGS_SET_FLAGS = 1 << 5,
+  VG_EXREGS_SET_USER_HANDLE = 1 << 6,
+
+  VG_EXREGS_SET_UTCB = 1 << 7,
+  VG_EXREGS_SET_EXCEPTION_MESSENGER = 1 << 8,
+  VG_EXREGS_SET_ASPACE = 1 << 9,
+  VG_EXREGS_SET_ACTIVITY = 1 << 10,
+
   VG_EXREGS_SET_REGS = (VG_EXREGS_SET_UTCB
 			| VG_EXREGS_SET_EXCEPTION_MESSENGER
 			| VG_EXREGS_SET_ASPACE
 			| VG_EXREGS_SET_ACTIVITY
 			| VG_EXREGS_SET_SP
 			| VG_EXREGS_SET_IP
-			| VG_EXREGS_SET_EFLAGS
-			| VG_EXREGS_SET_USER_HANDLE),
-
-  VG_EXREGS_GET_REGS = _L4_XCHG_REGS_DELIVER,
-
-  VG_EXREGS_START = _L4_XCHG_REGS_SET_HALT,
-  VG_EXREGS_STOP = _L4_XCHG_REGS_SET_HALT | _L4_XCHG_REGS_HALT,
-
-  VG_EXREGS_ABORT_SEND = _L4_XCHG_REGS_CANCEL_SEND,
-  VG_EXREGS_ABORT_RECEIVE = _L4_XCHG_REGS_CANCEL_RECV,
-  VG_EXREGS_ABORT_IPC = VG_EXREGS_ABORT_SEND | _L4_XCHG_REGS_CANCEL_RECV,
+			| VG_EXREGS_SET_FLAGS
+			| VG_EXREGS_SET_USER_HANDLE)
 };
 
 struct vg_thread_exregs_in
@@ -207,7 +199,7 @@ struct vg_thread_exregs_in
 
   uintptr_t sp;
   uintptr_t ip;
-  uintptr_t eflags;
+  uintptr_t flags;
   uintptr_t user_handle;
 };
 
@@ -215,7 +207,7 @@ struct vg_thread_exregs_out
 {
   uintptr_t sp;
   uintptr_t ip;
-  uintptr_t eflags;
+  uintptr_t flags;
   uintptr_t user_handle;
 };
 
@@ -236,7 +228,7 @@ vg_thread_start (vg_addr_t thread)
   struct vg_thread_exregs_out out;
 
   return vg_thread_exregs (VG_ADDR_VOID, thread,
-			   VG_EXREGS_START | VG_EXREGS_ABORT_IPC,
+			   VG_EXREGS_SET_RUNNABLE | VG_EXREGS_RUNNABLE,
 			   in, VG_ADDR_VOID, VG_ADDR_VOID,
 			   VG_ADDR_VOID, VG_ADDR_VOID,
 			   &out, NULL, NULL, NULL, NULL);
@@ -252,7 +244,7 @@ vg_thread_start_sp_ip (vg_addr_t thread, uintptr_t sp, uintptr_t ip)
   in.ip = ip;
 
   return vg_thread_exregs (VG_ADDR_VOID, thread,
-			   VG_EXREGS_START | VG_EXREGS_ABORT_IPC
+			   VG_EXREGS_SET_RUNNABLE | VG_EXREGS_RUNNABLE
 			   | VG_EXREGS_SET_SP_IP,
 			   in, VG_ADDR_VOID, VG_ADDR_VOID,
 			   VG_ADDR_VOID, VG_ADDR_VOID,
@@ -266,7 +258,7 @@ vg_thread_stop (vg_addr_t thread)
   struct vg_thread_exregs_out out;
 
   return vg_thread_exregs (VG_ADDR_VOID, thread,
-			   VG_EXREGS_STOP | VG_EXREGS_ABORT_IPC,
+			   VG_EXREGS_SET_RUNNABLE,
 			   in, VG_ADDR_VOID, VG_ADDR_VOID,
 			   VG_ADDR_VOID, VG_ADDR_VOID,
 			   &out, NULL, NULL, NULL, NULL);

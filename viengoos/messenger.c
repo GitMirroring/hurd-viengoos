@@ -65,8 +65,12 @@ messenger_load_internal (struct activity *activity,
     {
       if (! may_block)
 	{
-	  debug (0, "Not enqueuing messenger: "
-		 "target blocked and delivery marked as non-blocking.");
+	  debug (0, "Not enqueuing messenger "VG_OID_FMT" on "VG_OID_FMT": "
+		 "target blocked and delivery marked as non-blocking "
+		 "(target->thread: "VG_OID_FMT").",
+		 source ? object_oid ((struct vg_object *) source) : 0,
+		 object_oid ((struct vg_object *) target),
+		 target->thread.oid);
 	  backtrace_print ();
 	  return false;
 	}

@@ -1,5 +1,5 @@
 /* thread.h - Thread object interface.
-   Copyright (C) 2007, 2008 Free Software Foundation, Inc.
+   Copyright (C) 2007, 2008, 2009 Free Software Foundation, Inc.
    Written by Neal H. Walfield <neal@gnu.org>.
 
    This file is part of the GNU Hurd.
@@ -24,9 +24,21 @@
 #include <errno.h>
 #include <viengoos/cap.h>
 #include <viengoos/thread.h>
-
+#include <hurd/btree.h>
+#include "object.h"
+#include "list.h"
+#include "vm.h"
+#include "sys.h"
+
 /* Forward.  */
 struct activity;
+
+enum thread_state
+  {
+    THREAD_SUSPENDED = 0,
+    THREAD_RUNNABLE = 1,
+    THREAD_RUNNING = 2,
+  };
 
 struct thread
 {
@@ -48,22 +60,33 @@ struct thread
 
   /* Non-user-accessible fields.  */
 
-  /* Allocated thread id.  */
-  vg_thread_id_t tid;
-
-  /* XXX: Register state, blah, blah, blah.  */
-  uintptr_t sp;
-  uintptr_t ip;
-  uintptr_t eflags;
-  uintptr_t user_handle;
-
   /* Whether the thread data structure has been initialized.  */
   uint32_t init : 1;
-  /* Whether the thread has been commissioned (a tid allocated).  */
-  uint32_t commissioned : 1;
+
+  /* List of mappings mapped into this thread's hardware address
+     space.  */
+  hurd_btree_vm_thread_mappings_t vm_mappings;
 
   struct vg_object_name name;
+
+  /* The last fault.  */
+  uintptr_t last_fault;
+  uintptr_t last_fault_ip;
+
+  enum thread_state state;
+  struct list_node run_queue_node;
+
+  /* The amount of time, in nanoseconds, allocated to this thread.  */
+  int time;
+  uint64_t last_payout;
+  uint64_t total_time;
+
+#ifdef THREAD_SYSDEP_MEMBERS
+  THREAD_SYSDEP_MEMBERS
+#endif
 };
+
+LIST_CLASS(thread_queue, struct thread, run_queue_node, true)
 
 /* The hardwired base of the UTCB (2.5GB).  */
 #define UTCB_AREA_BASE (0xA0000000)
@@ -71,6 +94,9 @@ struct thread
 #define UTCB_AREA_SIZE (2 * l4_utcb_area_size ())
 /* The hardwired base of the KIP.  */
 #define KIP_BASE (UTCB_AREA_BASE + UTCB_AREA_SIZE)
+
+/* Bootstrap the thread subsystem.  */
+extern void thread_bootstrap (void);
 
 /* Create a new thread.  Uses the object THREAD to store the thread
    information.  */
@@ -123,5 +149,15 @@ extern void thread_deliver_pending (struct activity *activity,
 
 /* Given the thread id THREADID, find the associated thread.  */
 extern struct thread *thread_lookup (vg_thread_id_t threadid);
+
+/* Initialize the architecture dependent parts of THREAD, a new thread
+   object.  */
+extern void thread_arch_init (struct thread *thread);
+
+/* The dual of thread_arch_init.  */
+extern void thread_arch_deinit (struct thread *thread);
+
+/* Resume executing the current thread.  */
+extern void thread_resume (void);
 
 #endif

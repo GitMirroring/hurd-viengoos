@@ -186,7 +186,7 @@ irq_ack (int irq_no)
 
 /* handle an incomming irq */
 void
-pic_handle_irq (trapframe_t* t)
+pic_handle_irq (struct interrupt_context *t)
 {
   int num = t -> num;
   num -= IRQ_BASE;
@@ -195,8 +195,10 @@ pic_handle_irq (trapframe_t* t)
     panic ("cannot handle irq %i", num);
 
   if (handlers[num] == 0)
-    panic ("TODO");
-    //interrupt_post (num);
+    {
+      printf ("Spurious irq %d\n", num);
+      irq_ack (t->num);
+    }
   else
     handlers[num] ();
 }
