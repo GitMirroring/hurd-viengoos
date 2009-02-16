@@ -385,6 +385,18 @@ memory_object_alloc (struct activity *activity,
   odesc->version = version;
   odesc->oid = oid;
 
+  if (type != vg_cap_page && type != vg_cap_rpage)
+    /* XXX: We (almost) never modify data pages in the kernel
+       directly--the exception is the utcb.  All other objects we do,
+       however.  As we do not track user and dirty bits for kernel
+       accesses, we mark these dirty up front.  In almost all cases,
+       they will become dirty anyways, so we lose very little in
+       practice.  */
+    {
+      odesc->dirty = odesc->user_dirty = 1;
+      odesc->referenced = odesc->user_referenced = 1;
+    }
+
   /* Add to OBJECTS.  */
   bool had_value;
   hurd_ihash_value_t old_value;

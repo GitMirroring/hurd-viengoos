@@ -426,6 +426,14 @@ process_spawn (vg_addr_t activity,
 				   folio_local_addr, index,
 				   vg_cap_type_strengthen (type),
 				   VG_OBJECT_POLICY_VOID, 0);
+
+      /* We access the pages via the kernel maps, which do not have
+	 dirty and referenced bits.  Mark it as dirty.  */
+      struct vg_object *object = vg_cap_to_object (root_activity, &rt.cap);
+      object_to_object_desc (object)->dirty = 1;
+      object_to_object_desc (object)->user_dirty = 1;
+      object_to_object_desc (object)->referenced = 1;
+      object_to_object_desc (object)->user_referenced = 1;
 #else
       vg_folio_object_alloc (VG_ADDR_VOID,
 			     folio_local_addr, index,

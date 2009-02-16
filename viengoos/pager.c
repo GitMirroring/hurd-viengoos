@@ -32,18 +32,19 @@ int pager_min_alloc_before_next_collect;
 static void
 is_clean (struct object_desc *desc)
 {
-#ifdef USE_L4
-#ifndef NDEBUG
+  assert (! desc->recently_dirty);
+  assert (! desc->recently_referenced);
+
   struct vg_object *object = object_desc_to_object (desc);
-  l4_fpage_t result = l4_unmap_fpage (l4_fpage ((uintptr_t) object,
-						PAGESIZE));
-  assertx (! l4_was_written (result) && ! l4_was_referenced (result),
+  vm_object_revoke (desc, MEM_RWX);
+
+  assertx (! desc->recently_dirty && && ! desc->recently_referenced,
 	   "The %s " VG_OID_FMT "(at %p) has status bits set (%s %s)",
 	   vg_cap_type_string (desc->type), VG_OID_PRINTF (desc->oid), object,
-	   l4_was_written (result) ? "dirty" : "",
-	   l4_was_referenced (result) ? "refed" : "");
+	   desc->recently_dirty ? "dirty" : "",
+	   desc->recently_referenced ? "refed" : "");
 
-  if (! desc->dirty)
+  if (! desc->dirty && ! desc->recently_dirty)
     {
       uint64_t *p = (uint64_t *) object;
       uint64_t i;
@@ -51,19 +52,14 @@ is_clean (struct object_desc *desc)
       for (i = 0; i < PAGESIZE / sizeof (i); i ++, p ++)
 	if (*p != 0)
 	  {
-	    debug (0, "%p[%lld*%d]==%llx",
-		   object, i, sizeof (i), *p);
+	    printf ("%"PRIx64": %016"PRIx64"\n", p, *p);
 	    clean = false;
 	  }
-      assertx (clean,
-	       "The %s " VG_OID_FMT "(at %p) is dirty!",
+      if (! clean)
+	panic ("The %s " VG_OID_FMT "(at %p) is dirty!",
 	       vg_cap_type_string (desc->type), VG_OID_PRINTF (desc->oid),
 	       object);
     }
-#endif
-#else
-#warning is_clean: Implement me.
-#endif
 }
 
 /* Reclaim GOAL pages from VICTIM.  (Reclaim means either schedule for

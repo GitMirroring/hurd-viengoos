@@ -973,6 +973,7 @@ main (int argc, char *argv[])
   {
     printf ("Checking discardability... ");
 
+    int calls = 0;
     bool fill (struct anonymous_pager *anon,
 	       uintptr_t offset, uintptr_t count,
 	       void *pages[],
@@ -984,6 +985,7 @@ main (int argc, char *argv[])
 	return true;
 
       * (int *) pages[0] = offset / PAGESIZE;
+      calls ++;
 
       return true;
     }
@@ -992,10 +994,8 @@ main (int argc, char *argv[])
     do
       {
 	struct vg_activity_info info;
-debug (0, "");
 	error_t err = vg_activity_info (VG_ADDR_VOID, activity,
 					vg_activity_info_stats, 1, &info);
-debug (0, "");
 	assert_perror (err);
 	assert (info.stats.count >= 1);
 
@@ -1023,15 +1023,23 @@ debug (0, "");
     for (p = addr; p < addr + goal * PAGESIZE; p += PAGESIZE, i ++)
       {
 	* (int *) p = i;
-	if (count ++ % 100 == 0)
-	  debug (0, "allocated %d", count);
+	if ((goal - (++ count)) % 500 == 0)
+	  debug (0, "%d to allocate", goal - count);
       }
     assert (i == goal);
     
     debug (0, "Verifying the content of the discardable pages");
 
+    count = 0;
     for (p = addr, i = 0; p < addr + goal * PAGESIZE; p += PAGESIZE, i ++)
-      assertx (* (int *) p == i, "%d != %d", * (int *) p, i);
+      {
+	if (* (int *) p != i)
+	  panic ("%d != %d", * (int *) p, i);
+	if ((goal - (++ count)) % 500 == 0)
+	  debug (0, "%d to check", goal - count);
+      }
+
+    debug (0, "%d discarded fills...", calls);
 
     anonymous_pager_destroy (pager);
 
