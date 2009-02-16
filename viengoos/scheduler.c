@@ -24,6 +24,9 @@
 #include "debug.h"
 #include "timer.h"
 
+/* Set to 0 to show the thread state transitions.  */
+#define SHOW_THREAD_STATE_TRANSITIONS 5
+
 /* 100 milliseconds.  */
 #define TS (100 * 1000 * 1000)
 
@@ -34,6 +37,31 @@ static uint64_t quantum_start;
 static struct thread_queue_list run_queue;
 static struct thread_queue_list no_time_queue;
 
+static void
+thread_remove_from_run_queue (struct thread *thread)
+{
+  assertx (thread->state == THREAD_RUNNABLE,
+	   "%s", thread_state_string (thread->state));
+
+  if (thread->time > 0)
+    thread_queue_list_unlink (&run_queue, thread);
+  else
+    thread_queue_list_unlink (&no_time_queue, thread);
+}
+
+static void
+thread_add_to_run_queue (struct thread *thread)
+{
+  assert (thread->state != THREAD_RUNNABLE);
+
+  if (thread->time > 0)
+    thread_queue_list_enqueue (&run_queue, thread);
+  else
+    thread_queue_list_enqueue (&no_time_queue, thread);
+
+  thread->state = THREAD_RUNNABLE;
+}
+
 /* The tick the last time allowances were distributed.  */
 static uint64_t last_payout;
 
@@ -41,21 +69,29 @@ static void
 deschedule_current_thread (bool suspend)
 {
   assert (current_thread);
-  assert (current_thread->state == THREAD_RUNNING);
+  assert (current_thread->state == THREAD_RUNNING
+	  || current_thread->state == THREAD_SUSPENDED);
 
   int delta = time_data.ns_since_boot - quantum_start;
   current_thread->time -= delta;
   current_thread->total_time += delta;
-  if (suspend)
-    current_thread->state = THREAD_SUSPENDED;
-  else
+  if (suspend || current_thread->state == THREAD_SUSPENDED)
     {
-      current_thread->state = THREAD_RUNNABLE;
+      debug (SHOW_THREAD_STATE_TRANSITIONS, OBJECT_NAME_FMT ": %s -> %s",
+	     OBJECT_NAME_PRINTF ((struct vg_object *) current_thread),
+	     thread_state_string (current_thread->state),
+	     thread_state_string (THREAD_SUSPENDED));
 
-      if (current_thread->time > 0)
-	thread_queue_list_enqueue (&run_queue, current_thread);
-      else
-	thread_queue_list_enqueue (&no_time_queue, current_thread);
+      current_thread->state = THREAD_SUSPENDED;
+    }
+  else if (current_thread->state == THREAD_RUNNING)
+    {
+      debug (SHOW_THREAD_STATE_TRANSITIONS, OBJECT_NAME_FMT ": %s -> %s",
+	     OBJECT_NAME_PRINTF ((struct vg_object *) current_thread),
+	     thread_state_string (current_thread->state),
+	     thread_state_string (THREAD_RUNNABLE));
+
+      thread_add_to_run_queue (current_thread);
     }
 
   current_thread = NULL;
@@ -64,23 +100,40 @@ deschedule_current_thread (bool suspend)
 void
 schedule (struct thread *thread)
 {
-  if (current_thread)
+  if (likely (current_thread))
     /* See if the current thread has exceeded its allowance.  */
     {
-      if (time_data.ns_since_boot - quantum_start >= current_thread->time)
+      if (current_thread->state == THREAD_SUSPENDED)
+	deschedule_current_thread (true);
+      else if (unlikely (time_data.ns_since_boot - quantum_start
+			 >= current_thread->time))
 	{
+	  assert (current_thread->state == THREAD_RUNNING);
+
 	  debug (5, OBJECT_NAME_FMT ": Quantum up.",
 		 OBJECT_NAME_PRINTF ((struct vg_object *) current_thread));
 	  deschedule_current_thread (false);
 	}
     }
 
-  if (! thread && current_thread)
+  if (likely (! thread && current_thread))
     /* We don't have to switch and the current thread hasn't exceed
        its allowance.  Keep it on the CPU.  */
     return;
 
+  if (thread)
+    /* The caller specified a thread to run.  Use it.  */
+    {
+      assert (thread->state == THREAD_RUNNABLE
+	      || thread->state == THREAD_SUSPENDED);
+
+      if (thread->state == THREAD_RUNNABLE)
+	thread_remove_from_run_queue (thread);
+    }
+
   if (! thread)
+    /* The caller didn't specify a thread to run.  Dequeue the next
+       thread thread from the run queue.  */
     {
       thread = thread_queue_list_dequeue (&run_queue);
       if (thread)
@@ -88,7 +141,8 @@ schedule (struct thread *thread)
     }
 
   if (! thread)
-    /* Refill all ready threads' allowances and move them to the run
+    /* It seems that there are no threads on the run queue.  Refill
+       all ready threads' allowances and move them to the run
        queue.  */
     {
       debug (5, "Allocating time at %ld.", time_data.ns_since_boot);
@@ -103,6 +157,8 @@ schedule (struct thread *thread)
 	   t;
 	   t = thread_queue_list_next (t))
 	{
+	  assert (t->state == THREAD_RUNNABLE);
+
 	  assert (t->time <= 0);
 
 	  t->time += TS;
@@ -117,21 +173,29 @@ schedule (struct thread *thread)
       thread = thread_queue_list_dequeue (&run_queue);
     }
 
+  /* Remove the current thread from the CPU.  */
   if (current_thread)
-    deschedule_current_thread (false);
+    {
+      assert (thread);
+
+      deschedule_current_thread (false);
+    }
 
   if (! thread)
     return;
 
-  static struct thread *last_thread;
-  if (last_thread != thread)
+  if (thread->state != THREAD_RUNNING)
     {
+      debug (SHOW_THREAD_STATE_TRANSITIONS, OBJECT_NAME_FMT ": %s -> %s",
+	     OBJECT_NAME_PRINTF ((struct vg_object *) thread),
+	     thread_state_string (thread->state),
+	     thread_state_string (THREAD_RUNNING));
+
       debug (5, OBJECT_NAME_FMT ": Scheduling (ip: %p) (%d ready).",
 	     OBJECT_NAME_PRINTF ((struct vg_object *) thread),
 	     thread_ip (thread),
 	     thread_queue_list_count (&run_queue)
 	     + thread_queue_list_count (&no_time_queue));
-      last_thread = thread;
     }
 
   quantum_start = time_data.ns_since_boot;
@@ -146,50 +210,61 @@ schedule (struct thread *thread)
 void
 thread_make_runnable (struct thread *thread)
 {
-  if (thread->state == THREAD_SUSPENDED)
-    {
-      debug (5, "%p made "OBJECT_NAME_FMT" runnable.",
-	     __builtin_return_address (0),
-	     OBJECT_NAME_PRINTF (thread));
+  if (thread->state == THREAD_RUNNABLE
+      || thread->state == THREAD_RUNNING)
+    return;
+  assert (thread->state == THREAD_SUSPENDED);
 
+  enum thread_state new
+    = thread == current_thread ? THREAD_RUNNING : THREAD_RUNNABLE;
+  debug (SHOW_THREAD_STATE_TRANSITIONS, OBJECT_NAME_FMT ": %s -> %s",
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread),
+	 thread_state_string (thread->state),
+	 thread_state_string (new));
+
+  if (thread == current_thread)
+    thread->state = THREAD_RUNNING;
+  else
+    {
       if (thread->last_payout != last_payout)
 	{
 	  thread->time = TS;
 	  thread->last_payout = last_payout;
 	}
 
-      if (thread->time > 0)
-	thread_queue_list_enqueue (&run_queue, thread);
-      else
-	thread_queue_list_enqueue (&no_time_queue, thread);
-
-      thread->state = THREAD_RUNNABLE;
+      thread_add_to_run_queue (thread);
     }
-  else
-    assert (thread->state == THREAD_RUNNABLE
-	    || thread->state == THREAD_RUNNING);
 }
 
 void
 thread_suspend (struct thread *thread)
 {
+  if (thread->state == THREAD_SUSPENDED)
+    return;
+  assert (thread->state == THREAD_RUNNABLE
+	  || thread->state == THREAD_RUNNING);
+
+  debug (SHOW_THREAD_STATE_TRANSITIONS, OBJECT_NAME_FMT ": %s -> %s",
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread),
+	 thread_state_string (thread->state),
+	 thread_state_string (THREAD_SUSPENDED));
+
   switch (thread->state)
     {
-    case THREAD_SUSPENDED:
-      break;
-
     case THREAD_RUNNING:
       assert (current_thread == thread);
-      deschedule_current_thread (true);
-      schedule (NULL);
+      /* Mark it as suspended.  At the next reschedule, it will be
+	 really removed from the CPU (unless it is not marked as
+	 runnable in the mean time!).  */
       break;
 
     case THREAD_RUNNABLE:
       assert (current_thread != thread);
-      thread->state = THREAD_SUSPENDED;
-      thread_queue_list_unlink (&run_queue, thread);
+      thread_remove_from_run_queue (thread);
       break;
     }
+
+  thread->state = THREAD_SUSPENDED;
 }
 
 static void

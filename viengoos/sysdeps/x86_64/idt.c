@@ -329,6 +329,26 @@ void handler_notimp ();
 #include "page-tables.h"
 #include "sys.h"
 
+#ifndef NDEBUG
+int in_interrupt_handler;
+#endif
+
+/* We need to disable interrupts before triggering some asserts...  */
+#ifdef NDEBUG
+# define ASSERTX(x, fmt, ...)					\
+  do {								\
+    if (!(x))							\
+      {								\
+	asm ("cli");						\
+	status (0);						\
+	panic ("Assert " #x " failed: " fmt, ##__VA_ARGS__);	\
+      }								\
+  } while (0)
+#else
+# define ASSERTX(x, fmt, ...)  do { } while (0)
+#endif
+#define ASSERT(x) ASSERTX(x, "")
+
 /* The high-level interrupt handler.  If FROM_KERNEL is true, this
    function must return to resume the interrupted kernel context.
    Otherwise, it is permissible to not return (e.g., by calling
@@ -339,10 +359,21 @@ handler (struct interrupt_context *t, bool from_kernel)
   static uintptr_t interrupts;
   interrupts ++;
 
+#ifndef NDEBUG
+  __sync_fetch_and_add (&in_interrupt_handler, 1);
+#endif
+
   void status (int d)
   {
     uintptr_t cr2;
     asm ("movq %%cr2, %0" : "=r" (cr2));
+    uintptr_t db6;
+    asm ("movq %%db6, %0" : "=r" (db6));
+
+    uintptr_t last_branch_from_ip = x86_64_rdmsr (0x1db);
+    uintptr_t last_branch_to_ip = x86_64_rdmsr (0x1dc);
+    uintptr_t last_exception_from_ip = x86_64_rdmsr (0x1dd);
+    uintptr_t last_exception_to_ip = x86_64_rdmsr (0x1de);
 
     printf ("Interrupt %"PRIdPTR": #%ld (%s), from %s!\n"
 	    "  err: 0x%lx\n"
@@ -351,11 +382,21 @@ handler (struct interrupt_context *t, bool from_kernel)
 	    "  rfl: 0x%lx "RFLAGS_FMT"\n"
 	    "  rsp: 0x%lx\n"
 	    "  ss:  0x%lx\n"
-	    "  cr2 (last fault): %lx\n",
+	    "  cr2 (last fault): %lx\n"
+	    "  db6: %lx\n"
+	    "    last_branch_from_ip: %lx\n"
+	    "    last_branch_to_ip: %lx\n"
+	    "    last_exception_from_ip: %lx\n"
+	    "    last_exception_to_ip: %lx\n",
 	    interrupts, t->num, get_int_name (t->num),
 	    from_kernel ? "kernel" : "user space",
 	    t->err, t->rip, t->cs, t->rflags.raw, RFLAGS_PRINTF (t->rflags),
-	    t->rsp, t->ss, cr2);
+	    t->rsp, t->ss, cr2,
+	    last_branch_from_ip,
+	    last_branch_to_ip,
+	    last_exception_from_ip,
+	    last_exception_to_ip);
+
 
     if (current_thread)
       printf ("Current thread: " OBJECT_NAME_FMT":\n"REGS_FMT"\n",
@@ -378,9 +419,15 @@ handler (struct interrupt_context *t, bool from_kernel)
 
   if (! from_kernel)
     {
-      assert (current_thread);
-      assert (t->rip == thread_ip (current_thread));
-      assert (t->rsp == thread_sp (current_thread));
+      ASSERT (current_thread);
+      ASSERT (t->rip == thread_ip (current_thread));
+      ASSERT (t->rsp == thread_sp (current_thread));
+
+      ASSERT (((struct segment_selector) { { .raw = t->ss } } ).rpl
+	      == SEG_PL_USER);
+      ASSERT (((struct segment_selector) { { .raw = t->cs } } ).rpl
+	      == SEG_PL_USER);
+      ASSERTX (t->rip < KERNEL_OFFSET, "%lx", t->rip);
 
 #ifndef NDEBUG
       /* Assert that interrupts are not enabled.  */
@@ -391,6 +438,14 @@ handler (struct interrupt_context *t, bool from_kernel)
 	       RFLAGS_FMT " (%lx)",
 	       RFLAGS_PRINTF (rflags), rflags.raw);
 #endif
+    }
+  else
+    {
+      ASSERT (((struct segment_selector) { { .raw = t->ss } } ).rpl
+	      == SEG_PL_KERNEL);
+      ASSERT (((struct segment_selector) { { .raw = t->cs } } ).rpl
+	      == SEG_PL_KERNEL);
+      ASSERT (t->rip >= KERNEL_OFFSET);
     }
 
   /* XXX Currently, we root all interrupts in this handler, just to
@@ -410,11 +465,14 @@ handler (struct interrupt_context *t, bool from_kernel)
       if (! from_kernel)
 	schedule (NULL);
 
-      return;
+      goto out;
     }
   else
     /* Reenable interrupts.  */
     asm ("sti");
+
+  //if (object_to_object_desc (current_thread)->oid == 0x44b)
+  //status (0);
 
   if (t->num == 14)
     /* It's a page fault.  cr2 holds the fault address and cr3 the
@@ -532,7 +590,7 @@ handler (struct interrupt_context *t, bool from_kernel)
 
       page_fault_handler (current_thread, cr2, access);
 
-      return;
+      goto out;
     }
   else if (t->num == 48)
     /* Debug output.  %rax identifies the buffer and %rbx the number
@@ -557,17 +615,24 @@ handler (struct interrupt_context *t, bool from_kernel)
       for (i = 0; i < len; i ++)
 	putchar (buffer.data[i]);
 
-      return;
+      goto out;
     }
-  else if (t->num == 3)
+  else if (t->num == 3 || t->num == 1)
     {
       status (0);
       debugger ();
-      return;
+      goto out;
     }
 
   status (0);
   panic ("Unhandled exception %"PRIxPTR, t->num);
+
+ out:;
+#ifndef NDEBUG
+  int i = __sync_fetch_and_add (&in_interrupt_handler, -1);
+  ASSERTX (i > 0, "%d", in_interrupt_handler);
+#endif
+  return;
 }
 
 
@@ -579,13 +644,15 @@ idt_init ()
   extern void handler##n(void);				\
   igd_init (&idt[n], (uintptr_t) handler##n, 0, 0);
 #define R REGISTER
-  R (0) R (1) R (2) /* R (3) */ R (4) R (4) R (5) R (6) R (7) R (8) R (9) R (10)
+  R (0) /* R (1) */ R (2) /* R (3) */ R (4) R (4) R (5) R (6) R (7) R (8) R (9) R (10)
   R (11) R (12) R (13) R (14) R (15) R (16) R (17) R (18) R (19) R (20)
   R (21) R (22) R (23) R (24) R (25) R (26) R (27) R (28) R (29) R (30)
   R (31) R (32) R (33) R (34) R (35) R (36) R (37) R (38) R (39) R (40)
   R (41) R (42) R (43) R (44) R (45) R (46) R (47)
 
   /* The debugging interrupt may be invoked from user space.  */
+  extern void handler1 (void);
+  igd_init (&idt[1], (uintptr_t) handler1, 0, 3);
   extern void handler3 (void);
   igd_init (&idt[3], (uintptr_t) handler3, 0, 3);
   extern void handler48 (void);

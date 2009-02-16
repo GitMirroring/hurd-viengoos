@@ -833,7 +833,7 @@ storage_free_ (vg_addr_t object, bool unmap_now)
   int idx = vg_addr_extract (object, VG_FOLIO_OBJECTS_LOG2);
   bit_dealloc (storage->alloced, idx);
 
-  if (unmap_now
+  if (unmap_now || 1
 #ifndef NDEBUG
       || 1
 #endif

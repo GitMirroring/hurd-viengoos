@@ -112,29 +112,36 @@ build_assert (PHYS_MEM_OFFSET == -(UINT64_C(1) << 36));
   "  rbp: %016lx   r8: %016lx   r9: %016lx\n"				\
   "  r10: %016lx  r11: %016lx  r12: %016lx\n"				\
   "  r13: %016lx  r14: %016lx  r15: %016lx\n"				\
-  "  cr3: %016lx"
-#define REGS_PRINTF(t)				\
-  (t)->regs[RSP],				\
-  (t)->regs[RGS],				\
-  (t)->regs[RIP],				\
-  (t)->regs[RFLAGS],				\
-  RFLAGS_PRINTF (rflags ((t)->regs[RFLAGS])),	\
-  (t)->regs[RAX],				\
-  (t)->regs[RBX],				\
-  (t)->regs[RCX],				\
-  (t)->regs[RDX],				\
-  (t)->regs[RSI],				\
-  (t)->regs[RDI],				\
-  (t)->regs[RBP],				\
-  (t)->regs[R8],				\
-  (t)->regs[R9],				\
-  (t)->regs[R10],				\
-  (t)->regs[R11],				\
-  (t)->regs[R12],				\
-  (t)->regs[R13],				\
-  (t)->regs[R14],				\
-  (t)->regs[R15],				\
-  (unsigned long) (t)->pml4
+  "  pml4: %016lx\n"							\
+  "  Breakpoints %s: dr0: %016lx  dr1: %016lx\n"			\
+  "  dr2: %016lx  dr3: %016lx"
+#define REGS_PRINTF(t)					\
+  (t)->regs[RSP],					\
+  (t)->regs[RGS],					\
+  (t)->regs[RIP],					\
+  (t)->regs[RFLAGS],					\
+  RFLAGS_PRINTF (rflags ((t)->regs[RFLAGS])),		\
+  (t)->regs[RAX],					\
+  (t)->regs[RBX],					\
+  (t)->regs[RCX],					\
+  (t)->regs[RDX],					\
+  (t)->regs[RSI],					\
+  (t)->regs[RDI],					\
+  (t)->regs[RBP],					\
+  (t)->regs[R8],					\
+  (t)->regs[R9],					\
+  (t)->regs[R10],					\
+  (t)->regs[R11],					\
+  (t)->regs[R12],					\
+  (t)->regs[R13],					\
+  (t)->regs[R14],					\
+  (t)->regs[R15],					\
+  (unsigned long) (t)->pml4,				\
+  (t)->debugging_enabled ? "enabled" : "disabled",	\
+  (t)->breakpoints[0],					\
+  (t)->breakpoints[1],					\
+  (t)->breakpoints[2],					\
+  (t)->breakpoints[3]
 
 #define THREAD_SYSDEP_MEMBERS					      \
   /* The root of the address space.  */				      \
@@ -143,7 +150,15 @@ build_assert (PHYS_MEM_OFFSET == -(UINT64_C(1) << 36));
   uintptr_t regs[REGS_COUNT];					      \
   /* Whether to restore all registers or just %rsp, %rip, %rflags and \
      %rax.  */							      \
-  uintptr_t regs_restore_all;
+  uintptr_t regs_restore_all;					      \
+								      \
+  /* Debugging state.  */					      \
+  /* If false, then no debugging facilities are assumed to be in use.  */ \
+  bool debugging_enabled;					      \
+  /* x86-64 has 4 hardware breakpoints.  */			      \
+  uintptr_t breakpoints[4];					      \
+  /* Whether to single step.  */				      \
+  bool single_step;
 
 #define thread_sp(thread) ((thread)->regs[RSP])
 #define thread_sp_set(thread, sp)		\

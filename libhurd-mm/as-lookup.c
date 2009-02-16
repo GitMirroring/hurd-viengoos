@@ -70,7 +70,8 @@ as_lookup_rel_internal (vg_activity_t activity,
 
   struct vg_cap *start = root;
 
-#ifndef NDEBUG
+  // #ifndef NDEBUG
+#if 1
   bool dump_path = dump;
  dump_path:
 #else
@@ -91,7 +92,7 @@ as_lookup_rel_internal (vg_activity_t activity,
 
   if (dump_path)
     debug (0, "Looking up %s at " VG_ADDR_FMT,
-	   mode == as_lookup_want_cap ? "vg_cap"
+	   mode == as_lookup_want_cap ? "cap"
 	   : (mode == as_lookup_want_slot ? "slot" : "object"),
 	   VG_ADDR_PRINTF (address));
 

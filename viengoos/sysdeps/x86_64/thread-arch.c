@@ -3,6 +3,110 @@
 #include "scheduler.h"
 #include "gdt.h"
 #include "x86-64.h"
+#include "debug.h"
+#include "activity.h"
+
+static void
+breakpoint (int argc, char *argv[])
+{
+  struct thread *thread = current_thread;
+
+  if (argc < 2)
+    {
+      printf ("Usage: breakpoint [thread] addr [register]\n"
+	      "Usage: breakpoint [thread] --list\n"
+	      "(Setting a breakpoint to zero disables it.)\n");
+      return;
+    }
+
+  int addr_index = 1;
+  if (argc > 2)
+    {
+      vg_oid_t oid = strtol (argv[1], NULL, 16);
+      struct vg_object *object
+	= object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+      if (! object)
+	{
+	  printf ("No such object: "VG_OID_FMT"\n", oid);
+	  return;
+	}
+
+      if (object_type (object) != vg_cap_thread)
+	{
+	  printf (VG_OID_FMT" is a %s, not a thread\n",
+		  oid, vg_cap_type_string (object_type (object)));
+	  return;
+	}
+
+      thread = (struct thread *) object;
+
+      addr_index = 2;
+    }
+
+
+  if (! thread)
+    {
+      printf ("No thread specified\n");
+      return;
+    }
+
+  if (strcmp (argv[addr_index], "--list") == 0)
+    {
+      int i;
+      for (i = 0; i < 4; i ++)
+	printf ("%d: %"PRIxPTR"\n", i, thread->breakpoints[i]);
+      return;
+    }
+
+  uintptr_t addr = strtoul (argv[addr_index], NULL, 16);
+
+  int reg = -1;
+  if (argc > addr_index + 1)
+    {
+      reg = strtol (argv[addr_index + 1], NULL, 0);
+      if (reg < 0 || reg >= 4)
+	{
+	  printf ("Reg must be between 0 and 3.\n");
+	  return;
+	}
+    }
+    
+  thread->debugging_enabled = true;
+
+  if (reg == -1)
+    for (reg = 0; reg < 4; reg ++)
+      if (! thread->breakpoints[reg])
+	break;
+
+  if (reg == 4)
+    {
+      printf ("No free hardware breakpoints available\n");
+      return;
+    }
+
+  printf ("Setting thread "OBJECT_NAME_FMT "'s breakpoint register #%d "
+	  "to %"PRIxPTR"\n",
+	  OBJECT_NAME_PRINTF ((struct vg_object *) thread), reg, addr);
+
+  thread->breakpoints[reg] = addr;
+
+  /* Enable branch tracking.  */
+  x86_64_wrmsr (0x1d9, 1 /* last branch record.  */);
+}
+
+static struct debug_command breakpoint_command = 
+  {
+    "breakpoint",
+    'b',
+    "Set a hardware breakpoint at an address for a thread ([thread] addr).",
+    (void (*) (int, char *[])) breakpoint,
+  };
+
+void
+thread_arch_bootstrap (void)
+{
+  debug_register (&breakpoint_command);
+}
 
 void
 thread_arch_init (struct thread *thread)
@@ -29,6 +133,11 @@ thread_arch_deinit (struct thread *thread)
 void
 thread_resume (void)
 {
+#ifndef NDEBUG
+  extern int in_interrupt_handler;
+  assertx (in_interrupt_handler == 0, "%d", in_interrupt_handler);
+#endif
+
   if (! current_thread)
     panic ("Aiiie!  Nothing to run...");
 
@@ -77,10 +186,98 @@ thread_resume (void)
 		 [gs] "i" (SEGSEL_GS)
 		: "rbx");
 
-  if (current_thread->regs_restore_all)
+  if (current_thread->debugging_enabled)
     {
+      struct dr7
+      {
+	union
+	{
+	  struct
+	  {
+	    uint64_t l0: 1;
+	    uint64_t g0: 1;
+	    uint64_t l1: 1;
+	    uint64_t g1: 1;
+	    uint64_t l2: 1;
+	    uint64_t g2: 1;
+	    uint64_t l3: 1;
+	    uint64_t g3: 1;
+
+	    uint64_t le: 1;
+	    uint64_t ge: 1;
+
+	    uint64_t rao: 1;
+	    uint64_t raz1: 2;
+	
+	
+	    uint64_t general_detect: 1;
+
+	    uint64_t raz2: 2;
+
+	    uint64_t rw0 : 2;
+	    uint64_t len0 : 2;
+	    uint64_t rw1 : 2;
+	    uint64_t len1 : 2;
+	    uint64_t rw2 : 2;
+	    uint64_t len2 : 2;
+	    uint64_t rw3 : 2;
+	    uint64_t len3 : 2;
+
+	    uint64_t mbz : 32;
+	  };
+	  uint64_t raw;
+	};
+      };
+      build_assert (sizeof (struct dr7) == sizeof (uint64_t));
+
+      struct dr7 dr7 = { { .raw = 0 } };
+
 #define S_(x) #x
 #define S(x) S_(x)
+#define CONCAT(a, b) a##b
+#define C(n)							\
+      if (current_thread->breakpoints[n])			\
+	{							\
+	  dr7.CONCAT(g, n) = 1;					\
+	  dr7.CONCAT(len, n) = 0;				\
+	  dr7.CONCAT(rw, n) = 0;				\
+	  asm ("mov %0, %%dr"S(n)				\
+	       : : "r"(current_thread->breakpoints[n]));	\
+	}
+
+      C(0);
+      C(1);
+      C(2);
+      C(3);
+
+      if (dr7.raw)
+	{
+	  asm ("mov %0, %%dr7" : : "r" (dr7.raw));
+
+	  uintptr_t dr0, dr1, dr2, dr3, dr7;
+	  asm ("mov %%dr0, %[dr0]\n\t"
+	       "mov %%dr1, %[dr1]\n\t"
+	       "mov %%dr2, %[dr2]\n\t"
+	       "mov %%dr3, %[dr3]\n\t"
+	       "mov %%dr7, %[dr7]\n\t"
+	       : [dr0] "=r" (dr0), [dr1] "=r" (dr1),
+		 [dr2] "=r" (dr2), [dr3] "=r" (dr3),
+		 [dr7] "=r" (dr7));
+	}
+      else
+	current_thread->debugging_enabled = false;
+    }
+
+  if (! current_thread->debugging_enabled)
+    {
+      uintptr_t disable = 0;
+      asm ("mov %0, %%dr7" : : "r" (disable));
+    }
+
+  if (current_thread->regs_restore_all)
+    {
+      debug (5, "Return using iret");
+
       asm volatile (/* Set up a interrupt context frame:
 
                          SS       <- high
@@ -96,13 +293,10 @@ thread_resume (void)
 		    /* SS.  */
 		    "pushq $"S(SEGSEL_STACK_USER)"\n\t"
 		    /* RIP.  */
-		    "mov ("S(RSP)"*8)(%%rdi), %%rbx\n\t"
-		    "pushq %%rbx\n\t"
-		    "mov ("S(RFLAGS)"*8)(%%rdi), %%rbx\n\t"
-		    "pushq %%rbx\n\t"
+		    "pushq ("S(RSP)"*8)(%%rdi)\n\t"
+		    "pushq ("S(RFLAGS)"*8)(%%rdi)\n\t"
 		    "pushq $"S(SEGSEL_CODE_USER)"\n\t"
-		    "mov ("S(RIP)"*8)(%%rdi), %%rbx\n\t"
-		    "pushq %%rbx\n\t"
+		    "pushq ("S(RIP)"*8)(%%rdi)\n\t"
 
 		    /* Restore the rest of the registers.  */
 		    "mov ("S(RAX)"*8)(%%rdi), %%rax\n\t"
@@ -129,7 +323,15 @@ thread_resume (void)
     }
   else
     {
+      debug (5, "Return using sysret");
+
       asm volatile ("mov %[rflags], %%r11\n\t"
+		    /* We don't want to take an interrupt while on the
+		       user's stack.  If we take an interrupt after
+		       restoring the user's sp but before executing
+		       sysretq, the interrupt handler won't switch
+		       back to the kernel stack.  Damn!  */
+		    "cli\n\t"
 		    "mov %[rsp], %%rsp\n\t"
 		    "sysretq\n\t"
 		    :

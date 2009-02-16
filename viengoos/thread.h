@@ -40,6 +40,22 @@ enum thread_state
     THREAD_RUNNING = 2,
   };
 
+static inline const char *
+thread_state_string (enum thread_state state)
+{
+  switch (state)
+    {
+    case THREAD_SUSPENDED:
+      return "suspended";
+    case THREAD_RUNNABLE:
+      return "runnable";
+    case THREAD_RUNNING:
+      return "running";
+    default:
+      panic ("Unknown thread state!");
+    }
+}
+
 struct thread
 {
   /* User accessible fields.  */
@@ -150,6 +166,8 @@ extern void thread_deliver_pending (struct activity *activity,
 /* Given the thread id THREADID, find the associated thread.  */
 extern struct thread *thread_lookup (vg_thread_id_t threadid);
 
+extern void thread_arch_bootstrap (void);
+
 /* Initialize the architecture dependent parts of THREAD, a new thread
    object.  */
 extern void thread_arch_init (struct thread *thread);

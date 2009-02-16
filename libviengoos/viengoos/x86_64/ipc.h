@@ -32,6 +32,7 @@ vg_ipc_syscall (uintptr_t flags,
 {
   error_t err = 0;
 
+  int dummy;
   __asm__ __volatile__
     ("movq %[recv_inline_cap], %%r8\n\t"
      "movq %[send_activity], %%r9\n\t"
@@ -44,7 +45,7 @@ vg_ipc_syscall (uintptr_t flags,
      "pushq %%rbp\n\t"
      "syscall\n\t"
      "popq %%rbp\n\t"
-     : "=a" (err)
+     : "=a" (err), "=D"(dummy), "=S"(dummy), "=d"(dummy), "=b"(dummy)
      : "D" (flags),
        "S" (recv_activity),
        "d" (recv_messenger),
@@ -57,7 +58,8 @@ vg_ipc_syscall (uintptr_t flags,
        [send_inline_word1] "m" (send_inline_word1),
        [send_inline_word2] "m" (send_inline_word2),
        [send_inline_cap] "m" (send_inline_cap)
-     : "rcx", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15");
+     : "rcx", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15",
+       "memory");
 
   return err;
 }

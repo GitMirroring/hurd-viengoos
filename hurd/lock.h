@@ -162,7 +162,7 @@ __ss_lock_wait (vg_thread_id_t from)
 	   from, (l4_error_code () >> 1) & 0x7, l4_error_code () >> 4);
 #else
 #warning not ported
-  assert (0);
+  panic ("Not implemented");
 #endif
 }
 
@@ -181,7 +181,7 @@ __ss_lock_wakeup (vg_thread_id_t target)
 	   target, (l4_error_code () >> 1) & 0x7, l4_error_code () >> 4);
 #else
 #warning not ported
-  assert (0);
+  panic ("Not implemented");
 #endif
 }
 

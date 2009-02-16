@@ -1,5 +1,5 @@
 /* server.c - Server loop implementation.
-   Copyright (C) 2007, 2008 Free Software Foundation, Inc.
+   Copyright (C) 2007, 2008, 2009 Free Software Foundation, Inc.
    Written by Neal H. Walfield <neal@gnu.org>.
 
    This file is part of the GNU Hurd.
@@ -349,8 +349,8 @@ dispatcher (uintptr_t flags,
 	    DEBUG (1, DEBUG_BOLD ("Returning error %d to "	\
 				  OBJECT_NAME_FMT),		\
 		   err_, OBJECT_NAME_PRINTF ((struct vg_object *) \
-					     current_thread));	 \
-	  thread_return_set (current_thread, err_);		 \
+					     thread));		  \
+	  thread_return_set (thread, err_);			  \
 	  return;						 \
 	}							\
       while (0)
@@ -848,7 +848,7 @@ dispatcher (uintptr_t flags,
      immediately.  As such, we decide whether we suspend the thread
      first.  */
   if ((flags & VG_IPC_RETURN))
-    thread_return_set (current_thread, 0);
+    thread_return_set (thread, 0);
   else
     thread_suspend (thread);
 

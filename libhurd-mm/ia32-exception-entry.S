@@ -1,5 +1,5 @@
 /* ia32-activation-entry.S - Activation handler dispatcher.
-   Copyright (C) 2007, 2008 Free Software Foundation, Inc.
+   Copyright (C) 2007, 2008, 2009 Free Software Foundation, Inc.
    Written by Neal H. Walfield <neal@gnu.org>.
 
    This file is part of the GNU Hurd.
@@ -312,27 +312,17 @@ activation_frame_run:
 	mov UTCB_SAVED_SP(R(dx)), R(cx)
 	mov R(cx), AF_SAVED_SP(R(ax))
 
-	pop R(cx)
-	mov R(cx), AF_SAVED_DX(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_FLAGS(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_CX(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_AX(R(ax))
+	pop AF_SAVED_DX(R(ax))
+	pop AF_SAVED_FLAGS(R(ax))
+	pop AF_SAVED_CX(R(ax))
+	pop AF_SAVED_AX(R(ax))
 #ifdef __x86_64
-	pop R(cx)
-	mov R(cx), AF_SAVED_DI(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_SI(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_8(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_9(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_10(R(ax))
-	pop R(cx)
-	mov R(cx), AF_SAVED_11(R(ax))
+	pop AF_SAVED_DI(R(ax))
+	pop AF_SAVED_SI(R(ax))
+	pop AF_SAVED_8(R(ax))
+	pop AF_SAVED_9(R(ax))
+	pop AF_SAVED_10(R(ax))
+	pop AF_SAVED_11(R(ax))
 #endif
 
 	/* We save the rest for debugging purposes.  */
@@ -340,9 +330,9 @@ activation_frame_run:
 	mov R(bp), AF_SAVED_BP(R(ax))
 #ifdef __x86_64
 	mov R(12), AF_SAVED_12(R(ax))
-	mov R(13), AF_SAVED_12(R(ax))
-	mov R(14), AF_SAVED_12(R(ax))
-	mov R(15), AF_SAVED_12(R(ax))
+	mov R(13), AF_SAVED_13(R(ax))
+	mov R(14), AF_SAVED_14(R(ax))
+	mov R(15), AF_SAVED_15(R(ax))
 #else
 	mov R(di), AF_SAVED_DI(R(ax))
 	mov R(si), AF_SAVED_SI(R(ax))

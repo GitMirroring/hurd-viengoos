@@ -36,6 +36,7 @@
 #include "zalloc.h"
 #include "messenger.h"
 #include "debug.h"
+#include "scheduler.h"
 
 /* For lack of a better place.  */
 ss_mutex_t kernel_lock;
@@ -54,7 +55,7 @@ object_debug_command (int argc, char *argv[])
       return;
     }
 
-  vg_oid_t oid = strtol (argv[1], NULL, 16);
+  vg_oid_t oid = strtoul (argv[1], NULL, 16);
   struct vg_object *object
     = object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
   if (! object)
@@ -96,6 +97,42 @@ object_debug_command (int argc, char *argv[])
 		      ? object_to_object_desc ((struct vg_object *)
 					       desc->activity)->oid
 		      : -1));
+
+  switch (object_type (object))
+    {
+    case vg_cap_page:
+    case vg_cap_rpage:
+      {
+	int i;
+
+	printf ("\n");
+	int skip;
+	for (i = 0; i < PAGESIZE / sizeof (uint64_t); i += 4)
+	  if (((uint64_t *) object)[i] == 0
+	      && ((uint64_t *) object)[i + 1] == 0
+	      && ((uint64_t *) object)[i + 2] == 0
+	      && ((uint64_t *) object)[i + 3] == 0)
+	    skip ++;
+	  else
+	    {
+	      if (skip > 0)
+		{
+		  printf ("Skipped %d zero bytes.\n",
+			  4 * skip * sizeof (uint64_t));
+		  skip = 0;
+		}
+	      printf ("%3x: %016"PRIxPTR" %016"PRIxPTR
+		      " %016"PRIxPTR" %016"PRIxPTR"\n",
+		      (int) i * sizeof (uintptr_t),
+		      ((uint64_t *) object)[i],
+		      ((uint64_t *) object)[i + 1],
+		      ((uint64_t *) object)[i + 2],
+		      ((uint64_t *) object)[i + 3]);
+	    }
+      }
+
+      break;
+    }
 }
 
 static struct debug_command object_debug =
@@ -104,6 +141,109 @@ static struct debug_command object_debug =
     .short_name = 'o',
     .help = "Display an object's state",
     .function = object_debug_command
+  };
+
+static void
+memory_debug_command (int argc, char *argv[])
+{
+  if (argc < 2)
+    {
+      printf ("Usage: address [count]\n");
+      return;
+    }
+
+  uintptr_t *addr = (uintptr_t *) strtoul (argv[1], NULL, 16);
+  int count = sizeof (uintptr_t) * 4;
+
+  if (argc > 2)
+    count = strtol (argv[2], NULL, 0);
+
+  if (count < 0)
+    {
+      count = -count;
+      addr -= count;
+    }
+
+  int cells = 0;
+  for (; count > 0; count -= sizeof (uintptr_t))
+    {
+      if (cells ++ % 4 == 0)
+	{
+	  printf ("\n");
+	  printf ("%016"PRIxPTR":", (uintptr_t) addr);
+	}
+      printf (" %016"PRIxPTR, *addr);
+      addr ++;
+    }
+  printf ("\n");
+}
+
+static struct debug_command memory_debug =
+  {
+    .name = "memory",
+    .short_name = 'm',
+    .help = "Dump mapped memory",
+    .function = memory_debug_command
+  };
+
+static void
+object_lookup_command (int argc, char *argv[])
+{
+  if (argc < 2 || argc > 3)
+    {
+      printf ("Usage: [thread] prefix[/depth]\n");
+      return;
+    }
+
+  struct thread *thread = current_thread;
+
+  if (argc == 3)
+    {
+      vg_oid_t oid = strtoul (argv[1], NULL, 16);
+      struct vg_object *object
+	= object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+      if (! object)
+	{
+	  printf ("No such object: "VG_OID_FMT"\n", oid);
+	  return;
+	}
+
+      if (! object_type (object))
+	{
+	  printf (VG_OID_FMT" is not a thread\n", oid);
+	  return;
+	}
+
+      thread = (struct thread *) object;
+    }
+
+  char *tail = NULL;
+  uintptr_t prefix = strtoul (argv[argc - 1], &tail, 16);
+
+  int depth;
+  if (*tail == 0)
+    depth = VG_ADDR_BITS - PAGESIZE_LOG2;
+  else if (*tail == '/')
+    depth = strtoul (tail + 1, NULL, 0);
+  else
+    {
+      printf ("%s must be in prefix[/depth] format.\n", argv[argc - 1]);
+      return;
+    }
+
+  /* Chop off lower bits.  */
+  prefix &= ~((UINT64_C(1) << (VG_ADDR_BITS - depth)) - 1);
+
+  printf ("Path to %"PRIxPTR"/%d is:\n", prefix, depth);
+  as_dump_path_rel (root_activity, &thread->aspace, VG_ADDR (prefix, depth));
+}
+
+static struct debug_command object_lookup_debug =
+  {
+    .name = "object-lookup",
+    .short_name = 'l',
+    .help = "Look up an object ([thread] prefix[/depth])",
+    .function = object_lookup_command
   };
 
 /* XXX: The number of in memory folios.  (Recall: one folio => 512kb
@@ -160,7 +300,7 @@ object_init (void)
   /* Round up.  */
   size = (size + PAGESIZE - 1) & ~(PAGESIZE - 1);
 
-  debug (0, "%d frames", (last_frame - first_frame) / PAGESIZE);
+  debug (0, "%"PRIdPTR" frames", (last_frame - first_frame) / PAGESIZE);
   object_descs = (void *) zalloc (size);
   debug (0, "object_descs: %p - %p",
 	 object_descs, (void *) object_descs + size - 1);
@@ -172,6 +312,8 @@ object_init (void)
     assert (! object_descs[i].live);
 
   debug_register (&object_debug);
+  debug_register (&memory_debug);
+  debug_register (&object_lookup_debug);
 }
 
 const char *

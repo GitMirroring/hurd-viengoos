@@ -106,6 +106,8 @@ void
 thread_bootstrap (void)
 {
   debug_register (&debug_command);
+
+  thread_arch_bootstrap ();
 }
 
 void
@@ -273,8 +275,10 @@ thread_activate (struct activity *activity,
       return true;
     }
 
-  debug (5, "Activating "OBJECT_NAME_FMT" (ip: %"PRIxPTR"; sp: %"PRIxPTR")",
-	 OBJECT_NAME_PRINTF ((struct vg_object *) thread), ip, sp);
+  debug (5, "Activating "OBJECT_NAME_FMT" (ip: %"PRIxPTR"; sp: %"PRIxPTR")"
+	 REGS_FMT,
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread), ip, sp,
+	 REGS_PRINTF (thread));
 
   utcb->protected_payload = messenger->protected_payload;
   utcb->messenger_id = messenger->id;

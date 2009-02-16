@@ -1,5 +1,5 @@
 /* exceptions.c - Exception handler implementation.
-   Copyright (C) 2007, 2008 Free Software Foundation, Inc.
+   Copyright (C) 2007, 2008, 2009 Free Software Foundation, Inc.
    Written by Neal H. Walfield <neal@gnu.org>.
 
    This file is part of the GNU Hurd.
@@ -318,6 +318,9 @@ activation_frame_alloc (struct hurd_utcb *utcb)
     /* We do not have an available frame.  */
     panic ("Activation frame reserve is empty.");
 
+  activation_frame->normal_mode_stack = NULL;
+  activation_frame->message_buffer = NULL;
+
   return activation_frame;
 }
 
@@ -368,8 +371,9 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
       for (af = utcb->activation_stack; af; af = af->next)
 	depth ++;
 
-      debug (0, "Activation (%d; %d nested) (frame: %p, next: %p)",
-	     call, depth, activation_frame, activation_frame->next);
+      debug (0, "Activation #%d (af: %p, af->next: %p, %d nested) " AF_REGS_FMT,
+	     call, activation_frame, activation_frame->next, depth - 1,
+	     AF_REGS_PRINTF (activation_frame));
       hurd_activation_stack_dump ();
     }
 
@@ -450,6 +454,7 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 			   VG_ADDR_PRINTF (fault),
 			   AF_REGS_PRINTF (activation_frame));
 
+		    vg_debugger ();
 		    backtrace_print ();
 
 		    siginfo_t si;
@@ -519,8 +524,8 @@ hurd_activation_handler_activated (struct hurd_utcb *utcb)
 	   utcb, hurd_utcb (), hurd_utcb,
 	   (void *) utcb->vg.saved_ip, (void *) utcb->vg.saved_sp);
 
-  debug (5, "Activation handler called (thread: %p; ip: %p, sp: %p)",
-	 utcb, (void *) utcb->vg.saved_ip, (void *) utcb->vg.saved_sp);
+  debug (5, "Activation (saved ip: %p, sp: %p)",
+	 (void *) utcb->vg.saved_ip, (void *) utcb->vg.saved_sp);
 
   struct hurd_message_buffer *mb
     = (struct hurd_message_buffer *) (uintptr_t) utcb->vg.messenger_id;
@@ -925,7 +930,7 @@ hurd_activation_state_alloc (vg_addr_t thread, struct hurd_utcb **utcbp)
   struct vg_thread_exregs_out out;
 
   in.user_handle = (uintptr_t) &utcb->self;
-  debug (5, "Setting utcb's %p gs to %"PRIxPTR,
+  debug (5, "Setting thread %p's gs to %"PRIxPTR,
 	 utcb, in.user_handle);
 
   err = vg_thread_exregs (VG_ADDR_VOID, thread,

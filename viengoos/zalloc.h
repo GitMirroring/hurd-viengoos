@@ -48,6 +48,10 @@ zalloc (uintptr_t size)
 
 /* Dump some internal data structures.  Only defined if zalloc was
    compiled without NDEBUG defined.  */
+#ifndef NDEBUG
 void zalloc_dump_zones (const char *prefix);
+#else
+#define zalloc_dump_zones(prefix) do {} while (0)
+#endif
 
 #endif	/* __ZALLOC_H__ */
