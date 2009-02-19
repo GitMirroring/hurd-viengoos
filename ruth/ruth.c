@@ -226,7 +226,8 @@ main (int argc, char *argv[])
 	assert (ret);
 
 	assert (shadow);
-	storage_free (vg_addr_chop (VG_PTR_TO_ADDR (shadow), PAGESIZE_LOG2), 1);
+	storage_free (vg_addr_chop (VG_PTR_TO_ADDR (shadow), PAGESIZE_LOG2),
+		      true);
       }
 
     as_free (root, 1);
@@ -311,6 +312,7 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
+#if 0
   {
     static volatile int done;
     char stack[0x1000];
@@ -362,6 +364,7 @@ main (int argc, char *argv[])
 
     printf ("ok.\n");
   }
+#endif
 
   {
     printf ("Checking pthread library... ");
@@ -430,10 +433,9 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
-#if 0
   {
     printf ("Checking signals... ");
-    int d = 0;
+    int d = 5;
 
     pthread_t thread;
 
@@ -640,7 +642,6 @@ main (int argc, char *argv[])
 
     printf ("ok.\n");
   }
-#endif
 
   {
     printf ("Checking activity creation... ");
