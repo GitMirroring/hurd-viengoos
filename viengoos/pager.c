@@ -32,13 +32,14 @@ int pager_min_alloc_before_next_collect;
 static void
 is_clean (struct object_desc *desc)
 {
+#ifndef NDEBUG
   assert (! desc->recently_dirty);
   assert (! desc->recently_referenced);
 
   struct vg_object *object = object_desc_to_object (desc);
   vm_object_revoke (desc, MEM_RWX);
 
-  assertx (! desc->recently_dirty && && ! desc->recently_referenced,
+  assertx (! desc->recently_dirty && ! desc->recently_referenced,
 	   "The %s " VG_OID_FMT "(at %p) has status bits set (%s %s)",
 	   vg_cap_type_string (desc->type), VG_OID_PRINTF (desc->oid), object,
 	   desc->recently_dirty ? "dirty" : "",
@@ -52,7 +53,7 @@ is_clean (struct object_desc *desc)
       for (i = 0; i < PAGESIZE / sizeof (i); i ++, p ++)
 	if (*p != 0)
 	  {
-	    printf ("%"PRIx64": %016"PRIx64"\n", p, *p);
+	    printf ("%p: %016"PRIx64"\n", p, *p);
 	    clean = false;
 	  }
       if (! clean)
@@ -60,6 +61,7 @@ is_clean (struct object_desc *desc)
 	       vg_cap_type_string (desc->type), VG_OID_PRINTF (desc->oid),
 	       object);
     }
+#endif
 }
 
 /* Reclaim GOAL pages from VICTIM.  (Reclaim means either schedule for
