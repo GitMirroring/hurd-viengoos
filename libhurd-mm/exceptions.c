@@ -100,7 +100,7 @@ hurd_activation_frame_longjmp (struct activation_frame *activation_frame,
   if (set_ret)
     activation_frame->eax = ret;
 
-#elif defined (x86_64)
+#elif defined (__x86_64)
   /* This is a hack just like the one used for i386.
 
      From newlib/newlib/libc/machine/x86_64/setjmp.S:
@@ -124,7 +124,7 @@ hurd_activation_frame_longjmp (struct activation_frame *activation_frame,
     activation_frame->rax = ret;
 #else
 # warning Not ported to this architecture
-  assert (0);
+  panic ("Unimplemented.");
 #endif
 }
 
@@ -432,11 +432,14 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 		    if (catcher->start <= f
 			&& f <= catcher->start + catcher->len - 1)
 		      {
-			debug (5, "Catcher caught fault at %p! (callback: %p)",
+			debug (5, "Catcher covers fault at %p! (callback: %p)",
 			       (void *) f, catcher->callback);
 			if (catcher->callback (activation_frame, f))
 			  /* The callback claims that we can continue.  */
 			  break;
+			else
+			  debug (5, "Catcher did not indicate fault "
+				 "was handled.");
 		      }
 		    else
 		      debug (5, "Catcher %p-%p does not cover fault %p",
@@ -467,6 +470,8 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 
 		    pthread_kill_siginfo_np (pthread_self (), si);
 		  }
+		else
+		  debug (5, "Fault handled by catcher.  Resuming");
 	      }
 
 	    break;
