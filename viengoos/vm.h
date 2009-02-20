@@ -121,9 +121,9 @@ extern void vm_as_destroy (struct thread *thread);
 /* Revoke the access specified in ACCESS to the object designed by
    DESC (i.e., any extant mappings with the access described in ACCESS
    are downgraded and potentially destroyed if they no longer grant
-   any access).  Access bit and dirty bits are collected.
-   DESC->REFERENCED, DESC->DIRTY, DESC->USER_REFERENCED and
-   DESC->USER_DIRTY are updated appropriately.  */
+   any access).  If ACCESS is 0 or the ACCESS causes an object to be
+   unmapped, updates the access bits (DESC->REFERENCED, DESC->DIRTY,
+   DESC->USER_REFERENCED and DESC->USER_DIRTY) appropriately.  */
 extern void vm_object_revoke (struct object_desc *desc, uintptr_t access);
 
 /* Install thread THREAD's address space, i.e., make it the active
