@@ -28,6 +28,7 @@
 #include <errno.h>
 
 #include "output.h"
+#include "bottom-half.h"
 
 
 /* The base I/O ports for the serial device ports COM1 and COM2.  */
@@ -64,6 +65,11 @@
 #define UART_SPEED_MIN		50
 #define UART_SPEED_DEFAULT	UART_SPEED_MAX
 
+
+static void check_for_escape_bottom_half_handler (struct bottom_half *bh);
+static struct bottom_half check_for_escape_bottom_half
+  = { .callback = check_for_escape_bottom_half_handler };
+static struct output_driver *driver;
 
 static void
 serial_init (struct output_driver *device, const char *driver_cfg)
@@ -153,6 +159,12 @@ serial_init (struct output_driver *device, const char *driver_cfg)
   inb (UART_MCR);
   inb (UART_LSR);
   inb (UART_MSR);
+
+  if (! driver)
+    {
+      driver = device;
+      bottom_half_register (&check_for_escape_bottom_half);
+    }
 }
 
 
@@ -169,12 +181,22 @@ serial_putchar (struct output_driver *device, int chr)
 }
 
 static int
+serial_getchar_nonblocking (struct output_driver *device)
+{
+  if ((inb (UART_LSR)) & UART_LSR_DR)
+    return inb (UART_DR);
+
+  return -1;
+}
+
+static int
 serial_getchar (struct output_driver *device)
 {
-  while (!((inb (UART_LSR)) & UART_LSR_DR))
+  int c;
+  while ((c = serial_getchar_nonblocking (device)) == -1)
     ;
 
-  return inb (UART_DR);
+  return c;
 }
 
 struct output_driver serial_output =
@@ -185,3 +207,18 @@ struct output_driver serial_output =
     serial_putchar,
     serial_getchar
   };
+
+static void
+check_for_escape_bottom_half_handler (struct bottom_half *bh)
+{
+  assert (bh == &check_for_escape_bottom_half);
+  assert (driver);
+
+  int c;
+  if (unlikely ((c = serial_getchar_nonblocking (driver)))
+      && unlikely (c == 0x1b))
+    vg_debugger ();
+
+  bottom_half_register (bh);
+}
+

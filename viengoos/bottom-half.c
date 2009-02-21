@@ -26,25 +26,30 @@ void
 bottom_half_register (struct bottom_half *bh)
 {
   assert (! bh->next);
+  assert (bh != bottom_halves);
 
   do
     bh->next = bottom_halves;
-  while (! __sync_val_compare_and_swap (&bottom_halves, bh->next, bh));
+  while (__sync_val_compare_and_swap (&bottom_halves, bh->next, bh)
+	 != bh->next);
 }
 
 void
 bottom_half_run_hard (void)
 {
-  for (;;)
+  struct bottom_half *bh;
+
+  do
+    bh = bottom_halves;
+  while (bh && !__sync_val_compare_and_swap (&bottom_halves, bh, 0));
+
+  if (! bh)
+    return;
+
+  struct bottom_half *next = bh;
+  while ((bh = next))
     {
-      struct bottom_half *bh;
-
-      do
-	bh = bottom_halves;
-      while (bh && !__sync_val_compare_and_swap (&bottom_halves, bh, bh->next));
-
-      if (! bh)
-	break;
+      next = bh->next;
 
       bh->next = 0;
       bh->callback (bh);
