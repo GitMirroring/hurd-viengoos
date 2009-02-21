@@ -495,9 +495,11 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 static uintptr_t
 crc (struct hurd_utcb *utcb)
 {
+  /* We start with the first word as the kernel is allowed to change
+     the mode even if we are in activated mode.  */
   uintptr_t crc = 0;
   uintptr_t *p;
-  for (p = (uintptr_t *) utcb; p < &utcb->crc; p ++)
+  for (p = (uintptr_t *) &utcb[1]; p < &utcb->crc; p ++)
     crc += *p;
 
   return crc;
