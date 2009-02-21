@@ -31,7 +31,7 @@ void pic_init ();
 
 
 /* Register the IRQ handler HANDLER for IRQ number IRQ_NO. */
-bool irq_register (int irq_no, void (*handler) ());
+bool irq_register (int irq_no, void (*handler) (int));
 
 /* Unmask the interrupt IRQ_NO.  */
 void irq_unmask (int irq_no);

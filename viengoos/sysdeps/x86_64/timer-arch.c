@@ -178,7 +178,7 @@ arch_timer_alarm (uint64_t ticks)
 
 /* The interrupt timer handler.  */
 void
-timer_interrupt ()
+timer_interrupt (int irq)
 {
   /* Acknowledge IRQ on the PIC.  */
   irq_ack (INT_IRQ8);

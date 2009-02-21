@@ -32,7 +32,7 @@
 #include "pic.h"
 
 
-typedef void (*irq_handler_t) ();
+typedef void (*irq_handler_t) (int irq);
 static irq_handler_t handlers[PIC_NUM_IRQS];
 
 
@@ -92,12 +92,15 @@ pic_init ()
 
 /* Register the IRQ handler HANDLER for IRQ number IRQ_NO. */
 bool
-irq_register (int irq_no, void (*handler) (void))
+irq_register (int irq_no, void (*handler) (int))
 {
   irq_no -= IRQ_BASE;
 
   if (irq_no < 0 || irq_no >= IRQ_COUNT)
-    return false;
+    {
+      debug (0, "Attempt to register handler for invalid IRQ: %d", irq_no);
+      return false;
+    }
 
   handlers[irq_no] = handler;
   return true;
@@ -112,12 +115,11 @@ irq_unmask (int irq_no)
   uint8_t mask;
 
   irq_no -= IRQ_BASE;
-  do_debug (2)
-    if (irq_no < 0 || irq_no > 15)
-      {
-	debug (2, "Ignore unmask request for invalid IRQ number %i\n", irq_no);
-	return;
-      }
+  if (irq_no < 0 || irq_no > 15)
+    {
+      debug (0, "Ignore unmask request for invalid IRQ number %i\n", irq_no);
+      return;
+    }
 
   if (irq_no < 8)
     base = PIC_I8259_MASTER;
@@ -140,12 +142,11 @@ irq_mask (int irq_no)
   uint8_t mask;
 
   irq_no -= IRQ_BASE;
-  do_debug (2)
-    if (irq_no < 0 || irq_no > 15)
-      {
-	debug (2, "Ignore mask request for invalid IRQ number %i\n", irq_no);
-	return;
-      }
+  if (irq_no < 0 || irq_no > 15)
+    {
+      debug (0, "Ignore mask request for invalid IRQ number %i\n", irq_no);
+      return;
+    }
 
   if (irq_no < 8)
     base = PIC_I8259_MASTER;
@@ -166,12 +167,11 @@ void
 irq_ack (int irq_no)
 {
   irq_no -= IRQ_BASE;
-  do_debug (2)
-    if (irq_no < 0 || irq_no > 15)
-      {
-	debug (2, "Ignore ack request for invalid IRQ number %i\n", irq_no);
-	return;
-      }
+  if (unlikely (irq_no < 0 || irq_no > 15))
+    {
+      debug (0, "Ignore ack request for invalid IRQ number %i\n", irq_no);
+      return;
+    }
 
   if (irq_no < 8)
     outb (PIC_I8259_EOI | irq_no, PIC_I8259_MASTER);
@@ -200,7 +200,7 @@ pic_handle_irq (struct interrupt_context *t)
       irq_ack (t->num);
     }
   else
-    handlers[num] ();
+    handlers[num] (num);
 }
 
 
