@@ -57,46 +57,79 @@ object_debug_command (int argc, char *argv[])
 
   vg_oid_t oid = strtoul (argv[1], NULL, 16);
   struct vg_object *object
-    = object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+    = object_find (root_activity, oid, -1, VG_OBJECT_POLICY_VOID);
+
+  int findex = (oid % (1 + VG_FOLIO_OBJECTS)) - 1;
+
+  vg_oid_t foid = oid + 1 + findex;
+  struct vg_folio *folio;
+  if (findex == -1)
+    folio = (struct vg_folio *) object;
+  else
+    folio = object_find_soft (root_activity, foid, -1, VG_OBJECT_POLICY_VOID);
+
   if (! object)
+    printf ("No such object: "VG_OID_FMT"\n", oid);
+
+  struct object_desc *desc = NULL;
+  if (object)
     {
-      printf ("No such object: "VG_OID_FMT"\n", oid);
-      return;
+      desc = object_to_object_desc (object);
+      if (! desc->live)
+	printf ("Object is dead.\n");
     }
 
-  struct object_desc *desc = object_to_object_desc (object);
-  if (! desc->live)
+  if (desc && desc->live)
+    printf ("Version: %d\n"
+	    "Type: %s\n"
+	    "Dirty:\n"
+	    " Recently: %d\n"
+	    " State: %d\n"
+	    " User: %d\n"
+	    "Referenced:\n"
+	    " Recently: %d\n"
+	    " State: %d\n"
+	    " User: %d\n"
+	    "Eviction candidate: %d\n"
+	    "Shared: %d\n"
+	    "Floating: %d\n"
+	    "Policy:\n"
+	    " Discardable: %d\n"
+	    " Priority: %d\n"
+	    "Activity: "VG_OID_FMT"\n",
+	    desc->version, vg_cap_type_string (desc->type),
+	    desc->recently_dirty, desc->dirty, desc->user_dirty,
+	    desc->recently_referenced, desc->referenced, desc->user_referenced,
+	    desc->eviction_candidate, desc->shared, desc->floating,
+	    desc->policy.discardable, desc->policy.priority,
+	    (vg_oid_t) (desc->activity
+			? object_to_object_desc ((struct vg_object *)
+						 desc->activity)->oid
+			: -1));
+  if (folio)
     {
-      printf ("Object is dead.\n");
-      return;
-    }
+      struct alloc
+      {
+	union
+	{
+	  struct
+	  {
+	    uint64_t alloc: 64 - VG_CAP_TYPE_BITS;
+	    uint64_t type: VG_CAP_TYPE_BITS;
+	  };
+	  uint64_t raw;
+	};
+      };
 
-  printf ("Version: %d\n"
-	  "Type: %s\n"
-	  "Dirty:\n"
-	  " Recently: %d\n"
-	  " State: %d\n"
-	  " User: %d\n"
-	  "Referenced:\n"
-	  " Recently: %d\n"
-	  " State: %d\n"
-	  " User: %d\n"
-	  "Eviction candidate: %d\n"
-	  "Shared: %d\n"
-	  "Floating: %d\n"
-	  "Policy:\n"
-	  " Discardable: %d\n"
-	  " Priority: %d\n"
-	  "Activity: "VG_OID_FMT"\n",
-	  desc->version, vg_cap_type_string (desc->type),
-	  desc->recently_dirty, desc->dirty, desc->user_dirty,
-	  desc->recently_referenced, desc->referenced, desc->user_referenced,
-	  desc->eviction_candidate, desc->shared, desc->floating,
-	  desc->policy.discardable, desc->policy.priority,
-	  (vg_oid_t) (desc->activity
-		      ? object_to_object_desc ((struct vg_object *)
-					       desc->activity)->oid
-		      : -1));
+      struct alloc alloc[2];
+      alloc[0].raw = folio->checksums[1 + findex][0];
+      alloc[1].raw = folio->checksums[1 + findex][1];
+
+      printf ("Last alloc: %s, %x\n"
+	      "Previous alloc: %s, %x\n",
+	      vg_cap_type_string (alloc[0].type), alloc[0].alloc,
+	      vg_cap_type_string (alloc[1].type), alloc[1].alloc);
+    }
 
   switch (object_type (object))
     {
@@ -118,12 +151,12 @@ object_debug_command (int argc, char *argv[])
 	      if (skip > 0)
 		{
 		  printf ("Skipped %d zero bytes.\n",
-			  (int) 4 * skip * sizeof (uint64_t));
+			  4 * skip * (int) sizeof (uint64_t));
 		  skip = 0;
 		}
 	      printf ("%3x: %016"PRIxPTR" %016"PRIxPTR
 		      " %016"PRIxPTR" %016"PRIxPTR"\n",
-		      (int) i * sizeof (uintptr_t),
+		      i * (int) sizeof (uintptr_t),
 		      ((uint64_t *) object)[i],
 		      ((uint64_t *) object)[i + 1],
 		      ((uint64_t *) object)[i + 2],
@@ -256,7 +289,7 @@ object_lookup_command (int argc, char *argv[])
     {
       vg_oid_t oid = strtoul (argv[1], NULL, 16);
       struct vg_object *object
-	= object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+	= object_find (root_activity, oid, -1, VG_OBJECT_POLICY_VOID);
       if (! object)
 	{
 	  printf ("No such object: "VG_OID_FMT"\n", oid);
@@ -491,8 +524,8 @@ memory_object_destroy (struct activity *activity, struct vg_object *object)
 				  objects_folio_offset (object))),
 	   vg_cap_type_string (desc->type));
 
-  debug (5, "Destroy %s at "VG_OID_FMT" (object %d)",
-	 vg_cap_type_string (desc->type), desc->oid,
+  debug (5, "Destroy %s at "VG_OID_FMT".%d (object %d)",
+	 vg_cap_type_string (desc->type), desc->oid, desc->version,
 	 (int) (((uintptr_t) desc - (uintptr_t) object_descs)
 		/ sizeof (*desc)));
 
@@ -523,7 +556,7 @@ memory_object_destroy (struct activity *activity, struct vg_object *object)
 
 struct vg_object *
 object_find_soft (struct activity *activity, vg_oid_t oid,
-		  struct vg_object_policy policy)
+		  int version, struct vg_object_policy policy)
 {
   struct object_desc *odesc = hurd_ihash_find (&objects, oid);
   if (! odesc)
@@ -556,6 +589,9 @@ object_find_soft (struct activity *activity, vg_oid_t oid,
       return object;
     }
 
+  if (version != odesc->version)
+    policy = VG_OBJECT_POLICY_VOID;
+
   if (! odesc->activity || ! object_active (odesc)
       || (odesc->activity != activity && odesc->floating)
       || odesc->eviction_candidate)
@@ -575,9 +611,9 @@ object_find_soft (struct activity *activity, vg_oid_t oid,
 
 struct vg_object *
 object_find (struct activity *activity, vg_oid_t oid,
-	     struct vg_object_policy policy)
+	     int version, struct vg_object_policy policy)
 {
-  struct vg_object *obj = object_find_soft (activity, oid, policy);
+  struct vg_object *obj = object_find_soft (activity, oid, version, policy);
   if (obj)
     return obj;
 
@@ -601,8 +637,8 @@ object_find (struct activity *activity, vg_oid_t oid,
   else
     {
       /* Find the folio corresponding to the object.  */
-      folio = (struct vg_folio *) object_find (activity, oid - page - 1,
-					    VG_OBJECT_POLICY_DEFAULT);
+      folio = (struct vg_folio *) object_find (activity, oid - page - 1, -1,
+					       VG_OBJECT_POLICY_DEFAULT);
       assertx (folio,
 	       "Didn't find folio " VG_OID_FMT,
 	       VG_OID_PRINTF (oid - page - 1));
@@ -618,7 +654,8 @@ object_find (struct activity *activity, vg_oid_t oid,
       if (! folio_object_content (folio, page))
 	/* The object is a zero page.  No need to read anything from
 	   backing store: just allocate a page and zero it.  */
-	return memory_object_alloc (activity, vg_folio_object_type (folio, page),
+	return memory_object_alloc (activity,
+				    vg_folio_object_type (folio, page),
 				    oid, folio_object_version (folio, page),
 				    policy);
     }
@@ -651,7 +688,7 @@ folio_parent (struct activity *activity, struct vg_folio *folio)
 	  {
 	    int i;
 	    for (i = 0; i < VG_FOLIO_OBJECTS; i ++)
-	      assert (! object_find_soft (activity, desc->oid + 1 + i,
+	      assert (! object_find_soft (activity, desc->oid + 1 + i, -1,
 					  VG_OBJECT_POLICY_DEFAULT));
 	  }
 	true;
@@ -729,8 +766,9 @@ folio_alloc (struct activity *activity, struct vg_folio_policy policy)
 
   /* We can't just allocate a fresh page: we need to preserve the
      version information for the folio as well as the objects.  */
-  struct vg_folio *folio = (struct vg_folio *) object_find (activity, foid,
-						      VG_OBJECT_POLICY_DEFAULT);
+  struct vg_folio *folio
+    = (struct vg_folio *) object_find (activity, foid, -1,
+				       VG_OBJECT_POLICY_DEFAULT);
 
   if (activity)
     folio_parent (activity, folio);
@@ -837,6 +875,18 @@ folio_object_alloc (struct activity *activity,
 	 VG_OID_PRINTF (fdesc->oid), idx, vg_cap_type_string (type),
 	 policy.discardable ? "discardable" : "precious", policy.priority);
 
+#ifndef NDEBUG
+  /* Every time an allocation occurs, we increment allocation.  We
+     save the value of allocation in the checksum field of the folio
+     along with the allocated type.  */
+  static uint64_t allocation;
+  allocation ++;
+
+  folio->checksums[1 + idx][1] = folio->checksums[1 + idx][0];
+  folio->checksums[1 + idx][0]
+    = ((uint64_t) type << (64 - VG_CAP_TYPE_BITS)) | allocation;
+#endif
+
   vg_oid_t oid = fdesc->oid + 1 + idx;
 
   struct vg_object *object = NULL;
@@ -849,7 +899,7 @@ folio_object_alloc (struct activity *activity,
     /* These object types have state that needs to be explicitly
        destroyed.  */
     {
-      object = object_find (activity, oid, VG_OBJECT_POLICY_DEFAULT);
+      object = object_find (activity, oid, -1, VG_OBJECT_POLICY_DEFAULT);
 
       assert (object_to_object_desc (object)->type
 	      == vg_folio_object_type (folio, idx));
@@ -891,7 +941,8 @@ folio_object_alloc (struct activity *activity,
   struct object_desc *odesc;
 
   if (! object)
-    object = object_find_soft (activity, oid, policy);
+    object = object_find_soft (activity, oid,
+			       folio_object_version (folio, idx), policy);
   if (object)
     /* The object is in memory.  Update its descriptor and revoke any
        references to the old object.  */
@@ -960,7 +1011,8 @@ folio_object_alloc (struct activity *activity,
     case vg_cap_activity_control:
       {
 	if (! object)
-	  object = object_find (activity, oid, policy);
+	  object = object_find (activity, oid,
+				folio_object_version (folio, idx), policy);
 
 	activity_create (activity, (struct activity *) object);
 	break;
@@ -1220,11 +1272,12 @@ object_desc_claim (struct activity *activity, struct object_desc *desc,
   desc->activity = activity;
   desc->policy.discardable = policy.discardable;
 
-  debug (5, VG_OID_FMT " claimed " VG_OID_FMT " (%s): %s",
+  debug (5, VG_OID_FMT " claimed " VG_OID_FMT ".%d (%s): %s/%d",
 	 VG_OID_PRINTF (object_to_object_desc ((struct vg_object *) activity)->oid),
-	 VG_OID_PRINTF (desc->oid),
+	 VG_OID_PRINTF (desc->oid), desc->version,
 	 vg_cap_type_string (desc->type),
-	 desc->policy.discardable ? "discardable" : "precious");
+	 desc->policy.discardable ? "discardable" : "precious",
+	 desc->policy.priority);
 
  out:;
 #ifndef NDEBUG
@@ -1292,7 +1345,8 @@ object_wait_queue_head (struct activity *activity, struct vg_object *object)
     return NULL;
 
   vg_oid_t h = folio_object_wait_queue (folio, i);
-  struct vg_object *head = object_find (activity, h, VG_OBJECT_POLICY_DEFAULT);
+  struct vg_object *head = object_find (activity, h, -1,
+					VG_OBJECT_POLICY_DEFAULT);
   assert (head);
   assert (object_type (head) == vg_cap_messenger);
   assert (((struct messenger *) head)->wait_queue_p);
@@ -1315,7 +1369,7 @@ object_wait_queue_tail (struct activity *activity, struct vg_object *object)
 
   struct messenger *tail;
   tail = (struct messenger *) object_find (activity, head->wait_queue.prev,
-					   VG_OBJECT_POLICY_DEFAULT);
+					   -1, VG_OBJECT_POLICY_DEFAULT);
   assert (tail);
   assert (object_type ((struct vg_object *) tail) == vg_cap_messenger);
   assert (tail->wait_queue_p);
@@ -1333,7 +1387,7 @@ object_wait_queue_next (struct activity *activity, struct messenger *m)
 
   struct messenger *next;
   next = (struct messenger *) object_find (activity, m->wait_queue.next,
-					   VG_OBJECT_POLICY_DEFAULT);
+					   -1, VG_OBJECT_POLICY_DEFAULT);
   assert (next);
   assert (object_type ((struct vg_object *) next) == vg_cap_messenger);
   assert (next->wait_queue_p);
@@ -1351,7 +1405,7 @@ object_wait_queue_prev (struct activity *activity, struct messenger *m)
 
   struct messenger *prev;
   prev = (struct messenger *) object_find (activity, m->wait_queue.prev,
-					   VG_OBJECT_POLICY_DEFAULT);
+					   -1, VG_OBJECT_POLICY_DEFAULT);
   assert (prev);
   assert (object_type ((struct vg_object *) prev) == vg_cap_messenger);
   assert (prev->wait_queue_p);
@@ -1375,12 +1429,12 @@ object_wait_queue_check (struct activity *activity, struct messenger *messenger)
 	break;
 
       m = (struct messenger *) object_find (activity, last->wait_queue.next,
-					    VG_OBJECT_POLICY_DEFAULT);
+					    -1, VG_OBJECT_POLICY_DEFAULT);
       assert (m);
       assert (m->wait_queue_p);
       assert (! m->wait_queue_head);
       struct vg_object *p = object_find (activity, m->wait_queue.prev,
-					VG_OBJECT_POLICY_DEFAULT);
+					 -1, VG_OBJECT_POLICY_DEFAULT);
       assert (p == (struct vg_object *) last);
       
       last = m;
@@ -1389,7 +1443,7 @@ object_wait_queue_check (struct activity *activity, struct messenger *messenger)
   assert (last->wait_queue_tail);
 
   struct vg_object *o = object_find (activity, last->wait_queue.next,
-				  VG_OBJECT_POLICY_DEFAULT);
+				     -1, VG_OBJECT_POLICY_DEFAULT);
   assert (o);
   assert (folio_object_wait_queue_p (objects_folio (activity, o),
 				     objects_folio_offset (o)));
@@ -1401,7 +1455,7 @@ object_wait_queue_check (struct activity *activity, struct messenger *messenger)
 
   struct messenger *tail;
   tail = (struct messenger *) object_find (activity, head->wait_queue.prev,
-					   VG_OBJECT_POLICY_DEFAULT);
+					   -1, VG_OBJECT_POLICY_DEFAULT);
   assert (tail);
   assert (tail->wait_queue_tail);
 
@@ -1413,13 +1467,13 @@ object_wait_queue_check (struct activity *activity, struct messenger *messenger)
       assert (! last->wait_queue_tail);
 
       m = (struct messenger *) object_find (activity, last->wait_queue.next,
-					    VG_OBJECT_POLICY_DEFAULT);
+					    -1, VG_OBJECT_POLICY_DEFAULT);
       assert (m);
       assert (m->wait_queue_p);
       assert (! m->wait_queue_head);
 
       struct vg_object *p = object_find (activity, m->wait_queue.prev,
-				      VG_OBJECT_POLICY_DEFAULT);
+					 -1, VG_OBJECT_POLICY_DEFAULT);
       assert (p == (struct vg_object *) last);
       
       last = m;
@@ -1562,7 +1616,7 @@ object_wait_queue_unlink (struct activity *activity,
     {
       struct vg_object *object;
       object = object_find (activity, messenger->wait_queue.next,
-			    VG_OBJECT_POLICY_DEFAULT);
+			    -1, VG_OBJECT_POLICY_DEFAULT);
       assert (object);
       assert (folio_object_wait_queue_p (objects_folio (activity, object),
 					 objects_folio_offset (object)));
@@ -1573,7 +1627,7 @@ object_wait_queue_unlink (struct activity *activity,
 	   list.  */
 	{
 	  assert (object_find (activity, messenger->wait_queue.prev,
-			       VG_OBJECT_POLICY_DEFAULT)
+			       -1, VG_OBJECT_POLICY_DEFAULT)
 		  == (struct vg_object *) messenger);
 
 	  folio_object_wait_queue_p_set (objects_folio (activity, object),
@@ -1587,7 +1641,7 @@ object_wait_queue_unlink (struct activity *activity,
 
 	  /* HEAD->PREV == TAIL.  */
 	  assert (object_find (activity, head->wait_queue.prev,
-			       VG_OBJECT_POLICY_DEFAULT)
+			       -1, VG_OBJECT_POLICY_DEFAULT)
 		  == (struct vg_object *) messenger);
 
 	  /* HEAD->PREV = TAIL->PREV.  */
@@ -1595,9 +1649,9 @@ object_wait_queue_unlink (struct activity *activity,
 
 	  /* TAIL->PREV->NEXT = OBJECT.  */
 	  struct messenger *prev;
-	  prev = (struct messenger *) object_find (activity,
-						messenger->wait_queue.prev,
-						VG_OBJECT_POLICY_DEFAULT);
+	  prev = (struct messenger *)
+	    object_find (activity, messenger->wait_queue.prev, -1,
+			 VG_OBJECT_POLICY_DEFAULT);
 	  assert (prev);
 	  assert (object_type ((struct vg_object *) prev) == vg_cap_messenger);
 
@@ -1612,7 +1666,7 @@ object_wait_queue_unlink (struct activity *activity,
       assert (next);
 
       struct vg_object *p = object_find (activity, messenger->wait_queue.prev,
-					 VG_OBJECT_POLICY_DEFAULT);
+					 -1, VG_OBJECT_POLICY_DEFAULT);
       assert (p);
       assert (object_type (p) == vg_cap_messenger);
       struct messenger *prev = (struct messenger *) p;
@@ -1624,7 +1678,7 @@ object_wait_queue_unlink (struct activity *activity,
 	  struct messenger *tail = prev;
 
 	  struct vg_object *object
-	    = object_find (activity, tail->wait_queue.next,
+	    = object_find (activity, tail->wait_queue.next, -1,
 			   VG_OBJECT_POLICY_DEFAULT);
 	  assert (object);
 	  assert (object_wait_queue_head (activity, object) == messenger);

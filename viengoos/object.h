@@ -273,14 +273,19 @@ BTREE_CLASS (priorities, struct object_desc,
 extern void object_init (void);
 
 /* Return the address of the object corresponding to object OID,
-   reading it from backing store if required.  */
+   reading it from backing store if required.  If ACTIVITY claims the
+   object, POLICY is used if VERSION matches the object's VERSION,
+   otherwise, VG_OBJECT_POLICY_VOID is used.  */
 extern struct vg_object *object_find (struct activity *activity, vg_oid_t oid,
+				      int version,
 				      struct vg_object_policy policy);
 
 /* If the object corresponding to object OID is in-memory, return it.
-   Otherwise, return NULL.  Does not go to disk.  */
+   Otherwise, return NULL.  Does not go to disk.  If ACTIVITY claims
+   the object, POLICY is used if VERSION matches the object's VERSION,
+   otherwise, VG_OBJECT_POLICY_VOID is used.  */
 extern struct vg_object *object_find_soft (struct activity *activity,
-					   vg_oid_t oid,
+					   vg_oid_t oid, int version,
 					   struct vg_object_policy policy);
 
 /* Destroy the object OBJECT.  Any changes must have already been
@@ -330,21 +335,22 @@ extern void memory_object_destroy (struct activity *activity,
 static inline struct vg_cap
 object_desc_to_cap (struct object_desc *desc)
 {
-  struct vg_cap vg_cap;
+  struct vg_cap cap;
+  memset (&cap, 0, sizeof (cap));
 
-  vg_cap.type = desc->type;
-  vg_cap.oid = desc->oid;
-  vg_cap.version = desc->version;
-  vg_cap.addr_trans = VG_CAP_ADDR_TRANS_VOID;
-  vg_cap.discardable = desc->policy.discardable;
-  vg_cap.priority = desc->policy.priority;
+  cap.type = desc->type;
+  cap.oid = desc->oid;
+  cap.version = desc->version;
+  cap.addr_trans = VG_CAP_ADDR_TRANS_VOID;
+  cap.discardable = desc->policy.discardable;
+  cap.priority = desc->policy.priority;
 
-  if (vg_cap.type == vg_cap_cappage)
-    VG_CAP_SET_SUBPAGE (&vg_cap, 0, 1);
-  else if (vg_cap.type == vg_cap_folio)
-    VG_CAP_SET_SUBPAGE (&vg_cap, 0, 1);
+  if (cap.type == vg_cap_cappage)
+    VG_CAP_SET_SUBPAGE (&cap, 0, 1);
+  else if (cap.type == vg_cap_folio)
+    VG_CAP_SET_SUBPAGE (&cap, 0, 1);
 
-  return vg_cap;
+  return cap;
 }
 
 /* Return a vg_cap referencing the object OBJECT.  */
@@ -521,8 +527,9 @@ objects_folio (struct activity *activity, struct vg_object *object)
       && odesc->maybe_folio_desc->oid == foid)
     return (struct vg_folio *) object_desc_to_object (odesc->maybe_folio_desc);
 
-  struct vg_folio *folio = (struct vg_folio *) object_find (activity, foid,
-						      VG_OBJECT_POLICY_VOID);
+  struct vg_folio *folio
+    = (struct vg_folio *) object_find (activity, foid, -1,
+				       VG_OBJECT_POLICY_VOID);
   assert (folio);
 
   odesc->maybe_folio_desc = object_to_object_desc ((struct vg_object *) folio);
@@ -589,7 +596,7 @@ extern void object_wait_queue_unlink (struct activity *activity,
 	  ? object_find (__owqfe_activity,				\
 			 folio_object_wait_queue (__owqfe_folio,	\
 						     __owqfe_idx),	\
-			 VG_OBJECT_POLICY_VOID)				\
+			 -1, VG_OBJECT_POLICY_VOID)			\
 	  : NULL);							\
        (__owqfe_messenger = __owqfe_next)				\
 	 && ((__owqfe_next = object_wait_queue_next (__owqfe_activity,	\

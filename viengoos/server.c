@@ -149,7 +149,7 @@ page_fault_handler (struct thread *thread, uintptr_t fault, int access)
       int object = (cap.oid % (VG_FOLIO_OBJECTS + 1)) - 1;
       vg_oid_t foid = cap.oid - object - 1;
       struct vg_folio *folio
-	= (struct vg_folio *) object_find (activity, foid,
+	= (struct vg_folio *) object_find (activity, foid, -1,
 					   VG_OBJECT_POLICY_DEFAULT);
       assert (folio);
       assert (object_type ((struct vg_object *) folio) == vg_cap_folio);
@@ -1030,7 +1030,8 @@ dispatcher (uintptr_t flags,
 	if (err)
 	  REPLY (err);
 
-	DEBUG (4, "(" VG_ADDR_FMT ", %"PRIdPTR" (" VG_ADDR_FMT "), "
+	DEBUG (4, "(" VG_ADDR_FMT ", %"PRIdPTR
+	       " (" VG_ADDR_FMT "; oid: "VG_OID_FMT"), "
 	       "%s, (%s, %d), %"PRIdPTR")",
 	       VG_ADDR_PRINTF (target_messenger), idx,
 	       VG_ADDR_PRINTF (vg_addr_depth (target_messenger)
@@ -1038,6 +1039,7 @@ dispatcher (uintptr_t flags,
 			       ? vg_addr_extend (target_messenger,
 						 idx, VG_FOLIO_OBJECTS_LOG2)
 			       : VG_ADDR_VOID),
+	       object_to_object_desc (folio)->oid + 1 + idx,
 	       vg_cap_type_string (type),
 	       policy.discardable ? "discardable" : "precious",
 	       (int) policy.priority,
@@ -1141,12 +1143,14 @@ dispatcher (uintptr_t flags,
 	  REPLY (EINVAL);
 
 	DEBUG (4, "(target: (" VG_ADDR_FMT ") " VG_ADDR_FMT ", "
-	       "source: (" VG_ADDR_FMT ") " VG_ADDR_FMT ", "
+	       "source: (" VG_ADDR_FMT ") " VG_ADDR_FMT
+	       " => " VG_OID_FMT ".%d, "
 	       "%s|%s, %s {%"PRIxPTR"/%d %d/%d})",
 	       VG_ADDR_PRINTF (target_as_addr),
 	       VG_ADDR_PRINTF (target_addr),
 	       VG_ADDR_PRINTF (source_as_addr),
 	       VG_ADDR_PRINTF (source_addr),
+	       source.oid, source.version,
 	       flags & VG_CAP_COPY_COPY_ADDR_TRANS_GUARD ? "copy trans"
 	       : (flags & VG_CAP_COPY_COPY_SOURCE_GUARD ? "source"
 		  : "preserve"),
@@ -1322,7 +1326,7 @@ dispatcher (uintptr_t flags,
 	    vg_oid_t foid = cap.oid - idx - 1;
 
 	    struct vg_folio *folio = (struct vg_folio *)
-	      object_find (activity, foid, VG_OBJECT_POLICY_VOID);
+	      object_find (activity, foid, -1, VG_OBJECT_POLICY_VOID);
 
 	    if (folio_object_version (folio, idx) != cap.version)
 	      REPLY (ENOENT);

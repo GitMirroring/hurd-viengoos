@@ -48,11 +48,11 @@ cap_to_object_internal (struct activity *activity, struct vg_cap *cap,
      the discardable bit.  */
   struct vg_object *object;
   if (hard)
-    {
-      object = object_find (activity, cap->oid, VG_CAP_POLICY_GET (*cap));
-    }
+    object = object_find (activity, cap->oid, cap->version,
+			  VG_CAP_POLICY_GET (*cap));
   else
-    object = object_find_soft (activity, cap->oid, VG_CAP_POLICY_GET (*cap));
+    object = object_find_soft (activity, cap->oid, cap->version,
+			       VG_CAP_POLICY_GET (*cap));
 
   if (! object)
     return NULL;
@@ -98,6 +98,8 @@ cap_shootdown (struct activity *activity, struct vg_cap *root)
       struct vg_object *object;
 
       remaining -= VG_CAP_GUARD_BITS (cap);
+      if (remaining <= 0)
+	return;
 
       switch (cap->type)
 	{
@@ -108,9 +110,9 @@ cap_shootdown (struct activity *activity, struct vg_cap *root)
 
 	  /* If the object is not in memory, then it can't be
 	     mapped.  */
-	  object = object_find_soft (activity, cap->oid,
+	  object = object_find_soft (activity, cap->oid, cap->version,
 				     VG_OBJECT_POLICY (cap->discardable,
-						    cap->priority));
+						       cap->priority));
 	  if (! object)
 	    return;
 
@@ -200,6 +202,7 @@ cap_shootdown (struct activity *activity, struct vg_cap *root)
 		|| vg_folio_object_type (folio, i) == vg_cap_rcappage)
 	      {
 		struct vg_cap cap;
+		memset (&cap, 0, sizeof (cap));
 
 		cap.version = folio_object_version (folio, i);
 		cap.type = vg_folio_object_type (folio, i);

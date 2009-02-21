@@ -33,8 +33,8 @@ static void
 is_clean (struct object_desc *desc)
 {
 #ifndef NDEBUG
-  assert (! desc->recently_dirty);
-  assert (! desc->recently_referenced);
+  /* The object should not be mapped.  */
+  assert (! vm_object_mappings_list_head (&desc->vm_mappings));
 
   struct vg_object *object = object_desc_to_object (desc);
   vm_object_revoke (desc, MEM_RWX);
@@ -117,6 +117,10 @@ reclaim_from (struct activity *victim, int goal)
 	  object_desc_flush (desc, false);
 	  if (desc->dirty && ! desc->policy.discardable)
 	    {
+	      debug (5, "Adding object "VG_OID_FMT" to eviction dirty list",
+		     " (dirty: %d, discardable: %d)",
+		     desc->oid, desc->dirty, desc->policy.discardable);
+
 	      eviction_list_enqueue (&victim->eviction_dirty, desc);
 
 	      laundry_list_enqueue (&laundry, desc);
@@ -125,6 +129,10 @@ reclaim_from (struct activity *victim, int goal)
 	  else
 	    {
 	      is_clean (desc);
+
+	      debug (5, "Adding object "VG_OID_FMT" to eviction clean list",
+		     " (dirty: %d, discardable: %d)",
+		     desc->oid, desc->dirty, desc->policy.discardable);
 
 	      available_list_enqueue (&available, desc);
 	      eviction_list_enqueue (&victim->eviction_clean, desc);
@@ -162,6 +170,10 @@ reclaim_from (struct activity *victim, int goal)
 	      if (! list_node_attached (&desc->laundry_node))
 		laundry_list_enqueue (&laundry, desc);
 
+	      debug (5, "Adding object "VG_OID_FMT" to eviction dirty list"
+		     " (dirty: %d, discardable: %d)",
+		     desc->oid, desc->dirty, desc->policy.discardable);
+
 	      eviction_list_enqueue (&victim->eviction_dirty, desc);
 	      laundry_count ++;
 	    }
@@ -169,6 +181,10 @@ reclaim_from (struct activity *victim, int goal)
 	    {
 	      assert (! list_node_attached (&desc->available_node));
 	      is_clean (desc);
+
+	      debug (5, "Adding object "VG_OID_FMT" to eviction clean list",
+		     " (dirty: %d, discardable: %d)",
+		     desc->oid, desc->dirty, desc->policy.discardable);
 
 	      available_list_enqueue (&available, desc);
 	      eviction_list_enqueue (&victim->eviction_clean, desc);

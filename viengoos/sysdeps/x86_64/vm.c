@@ -798,7 +798,7 @@ page_table_dump (int argc, char *argv[])
       if (oid != -1)
 	{
 	  struct vg_object *object
-	    = object_find (root_activity, oid, VG_OBJECT_POLICY_DEFAULT);
+	    = object_find (root_activity, oid, -1, VG_OBJECT_POLICY_DEFAULT);
 	  if (! object)
 	    {
 	      printf ("No such object "VG_OID_FMT"\n", oid);

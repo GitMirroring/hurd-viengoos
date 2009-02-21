@@ -376,7 +376,8 @@ memory_frame_allocate (struct activity *activity)
 	  memory_object_destroy (activity, object);
 	  /* DESC is no longer valid.  */
 
-	  assert (! object_find_soft (activity, oid, VG_OBJECT_POLICY_DEFAULT));
+	  assert (! object_find_soft (activity, oid,
+				      -1, VG_OBJECT_POLICY_DEFAULT));
 
 	  if (discarded)
 	    /* Note that we discarded the page.  */

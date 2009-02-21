@@ -42,7 +42,7 @@ thread_dump (int argc, char *argv[])
     {
       vg_oid_t oid = strtol (argv[1], NULL, 16);
       struct vg_object *object
-	= object_find (root_activity, oid, VG_OBJECT_POLICY_VOID);
+	= object_find (root_activity, oid, -1, VG_OBJECT_POLICY_VOID);
       if (! object)
 	{
 	  printf ("No such object: "VG_OID_FMT"\n", oid);
