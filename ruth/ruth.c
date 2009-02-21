@@ -56,13 +56,23 @@ static vg_addr_t activity;
 /* Initialized by the machine-specific startup-code.  */
 extern struct hurd_startup_data *__hurd_startup_data;
 
+/* The asserts below test functionality.  This means that should work
+   even if NDEBUG is defined.  We redefine assertx to make this
+   true.  */
+#undef assertx
+#define assertx(x, fmt, ...)					\
+  do {								\
+    if (!(x))							\
+      {								\
+	panic ("Assert %s failed: " fmt, #x, ##__VA_ARGS__);	\
+      }								\
+  } while (0)
+#undef assert
+#define assert(x) assertx(x, " ")
+
 
 /* The program name.  */
 extern char *program_name;
-
-
-/* The following functions are required by pthread.  */
-
 
 int
 main (int argc, char *argv[])
@@ -79,6 +89,7 @@ main (int argc, char *argv[])
 
   activity = __hurd_startup_data->activity;
 
+ start:
   {
     printf ("Checking shadow page tables... ");
 
@@ -89,8 +100,12 @@ main (int argc, char *argv[])
       {
 	struct vg_cap vg_cap = as_cap_lookup (addr, -1, NULL);
 
-	assert (type == vg_cap.type);
-	if (type == vg_cap_cappage || type == vg_cap_rcappage || type == vg_cap_folio)
+	if (type != vg_cap.type)
+	  panic ("type mismatch: %s != %s",
+		 vg_cap_type_string (type),
+		 vg_cap_type_string (vg_cap.type));
+	if (type == vg_cap_cappage || type == vg_cap_rcappage
+	    || type == vg_cap_folio)
 	  {
 	    if (! vg_cap.shadow)
 	      as_dump_path (addr);
@@ -175,8 +190,9 @@ main (int argc, char *argv[])
        2^(bits - 1) folios).  */
     int bits = 2;
     vg_addr_t root = as_alloc (bits + VG_FOLIO_OBJECTS_LOG2 + PAGESIZE_LOG2,
-			    1, true);
-    assert (! VG_ADDR_IS_VOID (root));
+			       1, true);
+    if (VG_ADDR_IS_VOID (root))
+      panic ("as_alloc returned VOID.");
 
     int i;
     for (i = 0; i < (1 << bits); i ++)
@@ -197,8 +213,10 @@ main (int argc, char *argv[])
 
 	error_t err = vg_folio_alloc (activity, activity,
 				      VG_FOLIO_POLICY_DEFAULT, &f);
-	assert (! err);
-	assert (! VG_ADDR_IS_VOID (f));
+	if (err)
+	  panic ("vg_folio_alloc returned %d", err);
+	if (VG_ADDR_IS_VOID (f))
+	  panic ("vg_folio_alloc returned a void folio.");
 
 	int j;
 	for (j = 0; j <= i; j ++)
@@ -209,11 +227,16 @@ main (int argc, char *argv[])
 	    error_t err = vg_cap_read (activity, VG_ADDR_VOID,
 				       vg_addr_extend (root, j, bits),
 				       &type, &properties);
-	    assert (! err);
-	    assert (type == vg_cap_folio);
+	    if (err)
+	      panic ("vg_folio_alloc returned %d", err);
+	    if (type != vg_cap_folio)
+	      panic ("type mismatch: expected folio, got %s",
+		     vg_cap_type_string (type));
 
 	    struct vg_cap vg_cap = as_cap_lookup (f, -1, NULL);
-	    assert (vg_cap.type == vg_cap_folio);
+	    if (vg_cap.type != vg_cap_folio)
+	      panic ("type mismatch: expected folio, got %s",
+		     vg_cap_type_string (vg_cap.type));
 	  }
       }
 
@@ -222,7 +245,8 @@ main (int argc, char *argv[])
 	vg_addr_t f = vg_addr_extend (root, i, bits);
 
 	error_t err = vg_folio_free (activity, f);
-	assert (! err);
+	if (err)
+	  panic ("folio_free return %d", err);
 
 	void *shadow = NULL;
 	bool ret = as_slot_lookup_use
@@ -322,9 +346,8 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
-#if 0
   {
-    static volatile int done;
+    int done = 0;
     char stack[0x1000];
     /* Fault it in.  */
     stack[0] = 0;
@@ -334,13 +357,13 @@ main (int argc, char *argv[])
     {
       /* Note: this thread has no utcb.  So, no funny stuff like using
 	 a printf.  */
-      done = 1;
+      __sync_fetch_and_add (&done, 1);
       while (1)
 	;
     }
 
     printf ("Checking thread creation... ");
-    int d = 0;
+    int d = 5;
 
     vg_addr_t thread = capalloc ();
     debug (d, "thread: " VG_ADDR_FMT, VG_ADDR_PRINTF (thread));
@@ -365,7 +388,7 @@ main (int argc, char *argv[])
 		      &out, NULL, NULL, NULL, NULL);
 
     debug (d, "Waiting for thread");
-    while (done == 0)
+    while (__sync_val_compare_and_swap (&done, 1, 0) == 0)
       sched_yield ();
     debug (d, "Thread done!");
 
@@ -374,10 +397,10 @@ main (int argc, char *argv[])
 
     printf ("ok.\n");
   }
-#endif
 
   {
     printf ("Checking pthread library... ");
+    int d = 5;
 
 #undef N
 #define N 4
@@ -392,7 +415,7 @@ main (int argc, char *argv[])
     {
       uintptr_t i = (uintptr_t) arg;
 
-      debug (5, "%d ("VG_THREAD_ID_FMT") started", (int) i, hurd_myself ());
+      debug (d, "%d ("VG_THREAD_ID_FMT") started", (int) i, hurd_myself ());
 
       int c;
       for (c = 0; c < FACTOR; c ++)
@@ -403,7 +426,7 @@ main (int argc, char *argv[])
 
 	  pthread_mutex_lock (&mutex);
 
-	  debug (5, "%d calling, count=%d", (int) i, shared_resource);
+	  debug (d, "%d calling, count=%d", (int) i, shared_resource);
 
 	  for (w = 0; w < 10; w ++)
 	    sched_yield ();
@@ -411,7 +434,7 @@ main (int argc, char *argv[])
 	  shared_resource ++;
 
 	  if (c == FACTOR - 1)
-	    debug (5, "Exiting with shared_resource = %d", shared_resource);
+	    debug (d, "Exiting with shared_resource = %d", shared_resource);
 
 	  pthread_mutex_unlock (&mutex);
 	}
@@ -422,7 +445,7 @@ main (int argc, char *argv[])
     int i;
     for (i = 0; i < N; i ++)
       {
-	debug (5, "Creating thread %d", i);
+	debug (d, "Creating thread %d", i);
 	error_t err = pthread_create (&threads[i], NULL, start,
 				      (void *) (uintptr_t) i);
 	assert (err == 0);
@@ -431,11 +454,11 @@ main (int argc, char *argv[])
     for (i = 0; i < N; i ++)
       {
 	void *status = (void *) 1;
-	debug (5, "Waiting on thread %d", i);
+	debug (d, "Waiting on thread %d", i);
 	error_t err = pthread_join (threads[i], &status);
 	assert (err == 0);
 	assert ((uintptr_t) status == (uintptr_t) i);
-	debug (5, "Joined %d", i);
+	debug (d, "Joined %d", i);
       }
 
     assert (shared_resource == N * FACTOR);
@@ -1059,7 +1082,7 @@ main (int argc, char *argv[])
 
   {
     printf ("Checking deallocation... ");
-    int d = 0;
+    int d = 5;
  
     vg_addr_t addr = as_alloc (PAGESIZE_LOG2, 1, true);
     if (VG_ADDR_IS_VOID (addr))
@@ -1115,7 +1138,8 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
-  debug (1, DEBUG_BOLD ("\n\nAll tests ran successfully to completion!\n\n"));
+  printf (DEBUG_BOLD ("\n\nAll tests ran successfully to completion!\n\n"));
 
+  goto start;
   return 0;
 }
