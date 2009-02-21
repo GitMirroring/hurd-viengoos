@@ -205,6 +205,8 @@ bootstrap (void)
   timer_bootstrap ();
   scheduler_bootstrap ();
   thread_bootstrap ();
+
+  server_bootstrap ();
   ager_bootstrap ();
 }
 

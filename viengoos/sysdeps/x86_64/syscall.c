@@ -27,10 +27,10 @@
 static void __attribute__ ((used))
 returner (void)
 {
-  bottom_half_run ();
-
   for (;;)
     {
+      bottom_half_run ();
+
       schedule (NULL);
       if (likely (current_thread))
 	break;

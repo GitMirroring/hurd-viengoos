@@ -333,11 +333,7 @@ main (int argc, char *argv[])
 	  debug (0, "Waiting %"PRIu64" seconds before starting %s",
 		 (deadline - (start - epoch)) / 1000000,
 		 next);
-#ifdef USE_L4
-	  l4_sleep (l4_time_period (deadline - (start - epoch)));
-#else
-# warning Need a sleep function.
-#endif
+	  sleep ((deadline - (start - epoch)) / 1000000);
 	}
     }
 

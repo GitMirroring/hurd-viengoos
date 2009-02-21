@@ -132,12 +132,8 @@ main (int argc, char *argv[])
 	    t += * (int *) (buffers[i] + j);
 	  }
 
-#ifdef USE_L4
 	/* 100ms.  */
-	l4_sleep (l4_time_period (100 * 1000));
-#else
-# warning Need a sleep function.
-#endif
+	vg_sleep (VG_ADDR_VOID, VG_ADDR_VOID, 100 * 1000 * 1000);
       }
 
     /* We need to return t, otherwise, the above loop will be

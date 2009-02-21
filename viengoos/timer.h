@@ -24,25 +24,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <hurd/stddef.h>
+#include <viengoos/bits/sys.h>
 
-/* The number of ticks since boot (updated by the architecture
-   dependency code).  */
-struct time_data
-{
-  union
-  {
-    struct
-    {
-      /* The number of nanoseconds since boot.  */
-      uint64_t ns_since_boot;
-      /* The clocks frequency in Hz.  */
-      uint64_t frequency;
-    };
-    char raw[PAGESIZE];
-  };
-};
-
-extern volatile struct time_data time_data;
+extern volatile struct vg_time time_data;
 
 struct timer
 {

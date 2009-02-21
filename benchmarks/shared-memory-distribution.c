@@ -76,7 +76,7 @@ main (int argc, char *argv[])
 
 #if 0
 	/* ~128Hz.  */
-	l4_sleep (l4_time_period (1 << 13));
+	vg_sleep (VG_ADDR_VOID, VG_ADDR_VOID, 1000 * 1000 * 1000 / 128);
 #elif 0
 	l4_thread_switch (tids[rand () % THREADS]);
 #endif

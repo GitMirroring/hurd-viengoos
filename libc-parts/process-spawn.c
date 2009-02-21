@@ -545,29 +545,15 @@ process_spawn (vg_addr_t activity,
   assert (r);
 #endif
 
-#if 0
-  /* Insert a capability to the mapped time page three pages before
-     the first folio.  */
-  desc = &descs[startup_data->desc_count ++];
-  desc->storage = VG_ADDR_VOID;
-  desc->object = VG_ADDR (FOLIO_START - 3 * PAGESIZE,
-			  VG_ADDR_BITS - PAGESIZE_LOG2);
-  desc->type = vg_cap_rpage;
-
-  startup_data->mapped_time = desc->object;
-
-  {
 #ifdef RM_INTERN
-    struct vg_cap cap = object_to_cap (&time_data);
-    cap.type = vg_cap_type_weaken (cap.type);
-
-    as_insert_custom (root_activity,
-		      as_root, as_root_cap, addr,
-		      VG_ADDR_VOID, rt.cap, rt.storage,
-		      allocate_page_table, do_index);
+  {
+    /* XXX: We need to allocate the sleep object somewhere and it
+       needs to be associated with a folio.  */
+    extern struct vg_object *sleep_object;
+    rt = allocate_object (vg_cap_rpage, VG_ADDR_VOID);
+    sleep_object = vg_cap_to_object (root_activity, &rt.cap);
+  }
 #endif
-#endif      
-
 
   /* Allocate the thread.  */
   rt = allocate_object (vg_cap_thread, VG_ADDR_VOID);

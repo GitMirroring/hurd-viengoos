@@ -3,6 +3,7 @@
 #include <sys/time.h>
 #include <sys/times.h>
 #include <errno.h>
+#include <viengoos/bits/sys.h>
 
 #ifdef USE_L4
 #include <l4/schedule.h>
@@ -18,8 +19,11 @@ gettimeofday (struct timeval *ptimeval, void *ptimezone)
   ptimeval->tv_sec = t / 1000000;
   ptimeval->tv_usec = t % 1000000;
 #else
-#warning not ported
-  assert (0);
+  /* Get time and convert to microseconds.  */
+  uint64_t t = (VG_TIME->ns_since_boot) / 1000;
+
+  ptimeval->tv_sec = t / 1000000;
+  ptimeval->tv_usec = t % 1000000;
 #endif
 
   return 0;

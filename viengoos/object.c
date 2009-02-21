@@ -429,7 +429,7 @@ object_name (struct vg_object *object)
 
 /* Allocate and set up a memory object.  TYPE, OID and VERSION must
    correspond to the values storage on disk.  */
-static struct vg_object *
+struct vg_object *
 memory_object_alloc (struct activity *activity,
 		     enum vg_cap_type type,
 		     vg_oid_t oid, uintptr_t version,
@@ -1595,6 +1595,56 @@ object_wait_queue_enqueue (struct activity *activity,
   messenger->wait_queue_p = true;
 
   object_wait_queue_check (activity, messenger);
+}
+
+void
+object_wait_queue_insert_after (struct activity *activity,
+				struct vg_object *object,
+				struct messenger *existing,
+				struct messenger *messenger)
+{
+  /* Existing better be one a queue.  */
+  assert (existing->wait_queue_p);
+  object_wait_queue_check (activity, existing);
+
+  /* And, messenger better not be.  */
+  assertx (! messenger->wait_queue_p,
+	   VG_OID_FMT" -> (h:%d)"VG_OID_FMT"(t:%d), reason: %d -> "VG_OID_FMT,
+	   messenger->wait_queue.prev,
+	   messenger->wait_queue_head,
+	   object_oid ((struct vg_object *) messenger),
+	   messenger->wait_queue_tail,
+	   messenger->wait_reason,
+	   messenger->wait_queue.next);
+
+  /* If existing is the wait queue's tail, this is just an enqueue.
+     Reuse that code.  */
+  if (existing->wait_queue_tail)
+    {
+      object_wait_queue_enqueue (activity, object, messenger);
+      return;
+    }
+  messenger->wait_queue_tail = false;
+
+  vg_oid_t existing_oid = object_oid ((struct vg_object *) existing);
+  vg_oid_t messenger_oid = object_oid ((struct vg_object *) messenger);
+
+  /* Look up the object following EXISTING.  */
+  struct messenger *next = object_wait_queue_next (activity, existing);
+  assert (next->wait_queue.prev == existing_oid);
+
+  /* MESSENGER->NEXT = NEXT.  NEXT->PREV = MESSENGER.  */
+  messenger->wait_queue.next = existing->wait_queue.next;
+  next->wait_queue.prev = messenger_oid;
+
+  /* EXISTING->NEXT = MESSENGER.  MESSENGER->PREV = EXISTING.  */
+  existing->wait_queue.next = messenger_oid;
+  messenger->wait_queue.prev = existing_oid;
+
+  messenger->wait_queue_p = true;
+
+  object_wait_queue_check (activity, messenger);
+  object_wait_queue_check (activity, existing);
 }
 
 /* Unlink messenger MESSENGER from its wait queue.  */

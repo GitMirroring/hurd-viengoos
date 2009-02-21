@@ -38,6 +38,7 @@ enum rm_method_id
     VG_read,
     VG_as_dump,
     VG_fault,
+    VG_sleep,
   };
 
 static inline const char *
@@ -53,6 +54,8 @@ vg_method_id_string (int id)
       return "as_dump";
     case VG_fault:
       return "fault";
+    case VG_sleep:
+      return "sleep";
     case VG_folio_alloc:
       return "folio_alloc";
     case VG_folio_free:
@@ -130,6 +133,9 @@ RPC(fault, 2, 1, 0,
     uintptr_t, start, int, count,
     /* Out: */
     int, ocount)
+
+/* Wait NANO_SECONDS before replying.  */
+RPC(sleep, 1, 0, 0, uint64_t, nano_seconds)
 
 #undef RPC_STUB_PREFIX
 #undef RPC_ID_PREFIX

@@ -288,6 +288,13 @@ extern struct vg_object *object_find_soft (struct activity *activity,
 					   vg_oid_t oid, int version,
 					   struct vg_object_policy policy);
 
+/* Allocate and set up a memory object.  TYPE, OID and VERSION must
+   correspond to the values stored on disk.  */
+extern struct vg_object *memory_object_alloc (struct activity *activity,
+					      enum vg_cap_type type,
+					      vg_oid_t oid, uintptr_t version,
+					      struct vg_object_policy policy);
+
 /* Destroy the object OBJECT.  Any changes must have already been
    flushed to disk.  LRU_LOCK must not be held, this function will
    take it.  Does NOT release the memory.  It is the caller's
@@ -579,6 +586,12 @@ extern void object_wait_queue_push (struct activity *activity,
 extern void object_wait_queue_enqueue (struct activity *activity,
 				       struct vg_object *object,
 				       struct messenger *messenger);
+
+/* Insert MESSENGER after EXISTING on OBJECT's wait queue.  */
+extern void object_wait_queue_insert_after (struct activity *activity,
+					    struct vg_object *object,
+					    struct messenger *existing,
+					    struct messenger *messenger);
 
 /* Unlink messenger MESSENGER from its wait queue.  */
 extern void object_wait_queue_unlink (struct activity *activity,

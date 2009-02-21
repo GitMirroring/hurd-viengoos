@@ -514,6 +514,7 @@ handler (struct interrupt_context *t, bool from_kernel)
 
       void fault_info (int d)
       {
+	debug (d, "Fault at %"PRIxPTR, cr2);
 	if ((t->err & (1 << 0)) == 0)
 	  debug (d, "Not present page");
 	debug (d, "%s fault.", write_fault ? "Write" : "Read");

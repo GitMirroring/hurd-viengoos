@@ -43,4 +43,6 @@ extern bool page_fault_handler (struct thread *thread,
 extern void server_loop (void) __attribute__ ((noreturn));
 #endif
 
+extern void server_bootstrap (void);
+
 #endif

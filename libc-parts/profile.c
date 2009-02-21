@@ -30,11 +30,10 @@
 #include <string.h>
 
 #ifdef __gnu_hurd_viengoos__
-# ifdef USE_L4
-#  include <l4.h>
-# endif
-# include <viengoos/misc.h>
+# include <viengoos/bits/sys.h>
 # include <s-printf.h>
+# include <hurd/thread.h>
+# include <viengoos/misc.h>
 #else
 # include <pthread.h>
 # include <sys/time.h>
@@ -65,12 +64,7 @@ static inline uint64_t
 now (void)
 {
 #ifdef __gnu_hurd_viengoos__
-# ifdef USE_L4
-  return l4_system_clock ();
-# else
-#  warning Not ported to this platform.
-  return 0;
-# endif
+  return VG_TIME->ns_since_boot * 1000;
 #else
   struct timeval t;
   struct timezone tz;
@@ -100,15 +94,10 @@ static int thread_count;
 struct profile_block
 {
 #ifdef __gnu_hurd_viengoos__
-# ifdef USE_L4
-#  define MYSELF() l4_myself ()
-# else
-#  warning Profile code broken.
-#  define MYSELF() 0
-# endif
+# define MYSELF() hurd_myself ()
   vg_thread_id_t tid;
 #else
-#define MYSELF() pthread_self ()
+# define MYSELF() pthread_self ()
   pthread_t tid;
 #endif
 

@@ -48,6 +48,7 @@
 #include <stdlib.h>
 #include <signal.h>
 #include <setjmp.h>
+#include <viengoos/bits/sys.h>
 
 extern int output_debug;
 
@@ -89,7 +90,6 @@ main (int argc, char *argv[])
 
   activity = __hurd_startup_data->activity;
 
- start:
   {
     printf ("Checking shadow page tables... ");
 
@@ -346,6 +346,7 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
+#if 0
   {
     int done = 0;
     char stack[0x1000];
@@ -397,6 +398,7 @@ main (int argc, char *argv[])
 
     printf ("ok.\n");
   }
+#endif
 
   {
     printf ("Checking pthread library... ");
@@ -970,6 +972,29 @@ main (int argc, char *argv[])
   }
 
   {
+    printf ("Checking sleep...");
+
+    int i;
+    for (i = 0; i < 10; i ++)
+      {
+	debug (0, "%"PRId64".%03"PRId64,
+	       (VG_TIME->ns_since_boot) / 1000 / 1000 / 1000,
+	       ((VG_TIME->ns_since_boot) / 1000 / 1000) % 1000);
+
+	uint64_t start = VG_TIME->ns_since_boot;
+	vg_sleep (VG_ADDR_VOID, VG_ADDR_VOID, 100 * 1000 * 1000);
+	uint64_t end = VG_TIME->ns_since_boot;
+
+	if (end - start < 100 * 1000 * 1000)
+	  panic ("Slept less than requested: %"PRId64".%03"PRId64,
+		 (end - start) / 1000 / 1000 / 1000,
+		 ((end - start) / 1000 / 1000) % 1000);
+      }
+
+    printf ("ok.\n");
+  }
+
+  {
     printf ("Checking rendered regions... ");
 
     const int s = 4 * PAGESIZE;
@@ -1057,7 +1082,7 @@ main (int argc, char *argv[])
     for (p = addr; p < addr + goal * PAGESIZE; p += PAGESIZE, i ++)
       {
 	* (int *) p = i;
-	if ((goal - (++ count)) % 500 == 0)
+	if ((goal - (++ count)) % 10000 == 0)
 	  debug (0, "%d to allocate", goal - count);
       }
     assert (i == goal);
@@ -1069,7 +1094,7 @@ main (int argc, char *argv[])
       {
 	if (* (int *) p != i)
 	  panic ("%d != %d", * (int *) p, i);
-	if ((goal - (++ count)) % 500 == 0)
+	if ((goal - (++ count)) % 10000 == 0)
 	  debug (0, "%d to check", goal - count);
       }
 
@@ -1140,6 +1165,5 @@ main (int argc, char *argv[])
 
   printf (DEBUG_BOLD ("\n\nAll tests ran successfully to completion!\n\n"));
 
-  goto start;
   return 0;
 }

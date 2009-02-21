@@ -22,7 +22,7 @@
 #include "timer-arch.h"
 #include "bottom-half.h"
 
-volatile struct time_data time_data __attribute__ ((aligned (PAGESIZE)));
+volatile struct vg_time time_data __attribute__ ((aligned (PAGESIZE)));
 
 void
 timer_bootstrap (void)

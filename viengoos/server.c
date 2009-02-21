@@ -45,6 +45,7 @@
 #include "profile.h"
 #include "sys.h"
 #include "scheduler.h"
+#include "debug.h"
 
 #ifndef NDEBUG
 struct futex_waiter_list futex_waiters;
@@ -54,6 +55,30 @@ struct futex_waiter_list futex_waiters;
 
 struct trace_buffer rpc_trace = TRACE_BUFFER_INIT ("rpcs", 0,
 						   true, false, false);
+
+static void
+trace_buffer_command (int argc, char *argv[])
+{
+  if (argc > 2)
+    {
+      printf ("Usage: trace-buffer [COUNT=20]\n");
+      return;
+    }
+
+  int count = 20;
+  if (argc == 2)
+    count = strtol (argv[1], NULL, 0);
+
+  trace_buffer_dump (&rpc_trace, count);
+}
+
+static struct debug_command trace_buffer_debug =
+  {
+    .name = "trace-buffer",
+    .short_name = 0,
+    .help = "Display the contents of the trace buffer [count=20]",
+    .function = trace_buffer_command
+  };
 
 /* Like debug but also prints the method id and saves to the trace
    buffer if level is less than or equal to 4.  */
@@ -78,6 +103,14 @@ struct trace_buffer rpc_trace = TRACE_BUFFER_INIT ("rpcs", 0,
 	 OBJECT_NAME_PRINTF ((struct vg_object *) thread),	\
 	 METHOD, METHOD_ID, ##args)
 #endif
+
+void
+server_bootstrap (void)
+{
+#ifndef NDEBUG
+  debug_register (&trace_buffer_debug);
+#endif
+}
 
 bool
 page_fault_handler (struct thread *thread, uintptr_t fault, int access)
@@ -964,6 +997,21 @@ dispatcher (uintptr_t flags,
 	break;
       }
 #endif
+
+    case VG_sleep:
+      {
+	uint64_t nanoseconds = 0;
+
+	err = vg_sleep_send_unmarshal (message, &nanoseconds, NULL);
+	if (err)
+	  REPLY (err);
+
+	DEBUG (4, "%"PRIdPTR, nanoseconds);
+
+	messenger_sleep (principal, reply, nanoseconds);
+
+	break;
+      }
 
     case VG_folio_alloc:
       {

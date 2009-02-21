@@ -1,17 +1,13 @@
 #include <unistd.h>
-#ifdef USE_L4
-#include <l4.h>
-#endif
+#include <viengoos/misc.h>
 
 unsigned int
 sleep (unsigned int seconds)
 {
-#ifdef USE_L4
-  /* XXX: This should be interrupted if a signal is received.  */
-  l4_sleep (l4_time_period (seconds * 1000 * 1000));
-#else
-#warning not ported
-  assert(0);
-#endif
+  /* Convert to nanoseconds.  */
+  uint64_t ns = (uint64_t) seconds * 1000 * 100 * 1000;
+
+  vg_sleep (VG_ADDR_VOID, VG_ADDR_VOID, ns);
+
   return 0;
 }

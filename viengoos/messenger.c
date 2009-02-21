@@ -22,11 +22,14 @@
 #include <errno.h>
 #include <assert.h>
 #include <viengoos/cap.h>
+#include <viengoos/misc.h>
 #include <hurd/as.h>
 
 #include "messenger.h"
 #include "object.h"
 #include "thread.h"
+#include "timer.h"
+#include "activity.h"
 
 /* When the kernel formulates relies, it does so in this buffer.  */
 static char reply_message_data[PAGESIZE] __attribute__ ((aligned (PAGESIZE)));
@@ -302,7 +305,14 @@ messenger_message_deliver (struct activity *activity,
 			   struct messenger *messenger)
 {
   assert (messenger->blocked);
-  assert (! messenger->wait_queue_p);
+  assertx (! messenger->wait_queue_p,
+	   VG_OID_FMT" -> (h:%d)"VG_OID_FMT"(t:%d), reason: %d -> "VG_OID_FMT,
+	   messenger->wait_queue.prev,
+	   messenger->wait_queue_head,
+	   object_oid ((struct vg_object *) messenger),
+	   messenger->wait_queue_tail,
+	   messenger->wait_reason,
+	   messenger->wait_queue.next);
 
   struct thread *thread
     = (struct thread *) vg_cap_to_object (activity, &messenger->thread);
@@ -341,6 +351,109 @@ messenger_unblock (struct activity *activity, struct messenger *messenger)
 	break;
       }
 }
+
+struct vg_object *sleep_object;
+
+static struct timer sleep_timer;
+static bool sleep_timer_registered;
+
+#define TIME_FMT "%"PRId64".%03"PRId64
+#define TIME_PRINTF(t)				\
+  ((t) / 1000 / 1000 / 1000),			\
+  (((t) / 1000 / 1000) % 1000)
+
+static void
+wake_up (struct timer *timer)
+{
+  int d = 5;
+  debug (d, "Bzzz. Bzzz.");
+
+  assert (&sleep_timer == timer);
+  assert (sleep_timer_registered);
+
+  struct messenger *m;
+  while ((m = object_wait_queue_head (root_activity, sleep_object)))
+    {
+      debug (d, "Considering waking messenger "VG_OID_FMT". "
+	     "now: "TIME_FMT"; wake: "TIME_FMT,
+	     object_oid ((struct vg_object *) m),
+	     TIME_PRINTF (time_data.ns_since_boot),
+	     TIME_PRINTF (m->wait_reason_raw));
+
+      assert (m->wait_reason == MESSENGER_SLEEP);
+      if (m->wait_reason_raw <= time_data.ns_since_boot)
+	{
+	  object_wait_queue_unlink (root_activity, m);
+	  vg_sleep_reply (root_activity, m);
+	}
+      else
+	break;
+    }
+
+  if (m)
+    {
+      debug (d, "Registering timer callback at "TIME_FMT".",
+	     TIME_PRINTF (m->wait_reason_raw));
+      sleep_timer.expire = m->wait_reason_raw;
+      timer_register (&sleep_timer);
+    }
+  else
+    sleep_timer_registered = false;
+}
+
+/* Enqueue the messenger MESSENGER on SLEEP_OBJECT and deliver it
+   after TIMEOUT nanoseconds.  */
+void
+messenger_sleep (struct activity *activity,
+		 struct messenger *messenger,
+		 uint64_t timeout)
+{
+  int d = 5;
+
+  uint64_t deadline = time_data.ns_since_boot + timeout;
+
+  debug (d, VG_OID_FMT" to sleep for "TIME_FMT" seconds. "
+	 "(now: "TIME_FMT"; wake: "TIME_FMT")",
+	 object_oid ((struct vg_object *) messenger), TIME_PRINTF (timeout),
+	 TIME_PRINTF (time_data.ns_since_boot), TIME_PRINTF (deadline));
+
+  messenger->wait_reason = MESSENGER_SLEEP;
+  messenger->wait_reason_raw = deadline;
+
+  struct messenger *last = NULL;
+  struct messenger *m;
+  object_wait_queue_for_each (activity, sleep_object, m)
+    {
+      assert (m->wait_reason == MESSENGER_SLEEP);
+      if (deadline < m->wait_reason_raw)
+	break;
+
+      last = m;
+    }
+
+  if (last)
+    {
+      object_wait_queue_insert_after (activity, sleep_object, last, messenger);
+      assert (sleep_timer_registered);
+    }
+  else
+    {
+      debug (d, "Adding messenger "VG_OID_FMT" to head of sleep queue",
+	     object_oid ((struct vg_object *) messenger));
+      object_wait_queue_push (activity, sleep_object, messenger);
+
+      if (sleep_timer_registered)
+	{
+	  debug (d, "Cancelling pending timer.");
+	  timer_cancel (&sleep_timer);
+	}
+
+      sleep_timer.expire = deadline;
+      sleep_timer.callback = wake_up;
+      sleep_timer_registered = true;
+      timer_register (&sleep_timer);
+    }
+}
 
 void
 messenger_destroy (struct activity *activity, struct messenger *messenger)
@@ -349,4 +462,3 @@ messenger_destroy (struct activity *activity, struct messenger *messenger)
     /* MESSENGER is attached to a wait queue.  Detach it.  */
     object_wait_queue_unlink (activity, messenger);
 }
-

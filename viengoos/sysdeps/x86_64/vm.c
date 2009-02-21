@@ -40,6 +40,12 @@
 #include "activity.h"
 #include "scheduler.h"
 #include "debug.h"
+#include <viengoos/bits/sys.h>
+#include "timer.h"
+
+static struct page_table pml4;
+static struct page_table pdir[64];
+static struct page_table pdp;
 
 /* Memory management: page tables are allocated out of a separate pool
    of memory from objects.  */
@@ -136,6 +142,7 @@ mapping_free (struct vm_mapping *mapping)
 static inline void
 page_table_check (struct page_table *pt, bool page_table)
 {
+#ifndef NDEBUG
   int i;
   int c = 0;
   for (i = 0; i < PTES; i ++)
@@ -172,131 +179,7 @@ page_table_check (struct page_table *pt, bool page_table)
 	debug (5, "%d present", i);
   assertx (c == pt->allocated,
 	   "%p: counted: %d; pt->allocated: %d", pt, c, pt->allocated);
-}
-
-static struct page_table pdir[64];
-static struct page_table pdp;
-static struct page_table pml4;
-
-static void page_table_dump (int argc, char *argv[]);
-
-static struct debug_command debug_command =
-  {
-    "page-tables",
-    'p',
-    "Print a thread's page table structures",
-    page_table_dump
-  };
-
-void
-vm_init (void)
-{
-  /* Enable global pages.  */
-  x86_64_load_cr4 (X86_64_CR4_PGE, true);
-
-  /* Enable supervisor write protect.  */
-  x86_64_load_cr0 (X86_64_CR0_WP, true);
-
-  /* Enable the execute protection bit.  */
-  x86_64_load_efer (X86_64_EFER_NX, true);
-
-  int gb_pages = 0;
-  if ((cpuid (0x80000001).edx & (1 << 26)))
-    {
-      gb_pages = cpuid (0x80000019).ebx;
-      debug (0, "Support for %d 1GB pages found.", gb_pages);
-    }
-
-  /* Set up the kernel's page tables.  */
-  uint64_t gb = 1024 * 1024 * 1024;
-  int j;
-  uint64_t base;
-  for (j = 0, base = j * gb;
-       base <= kv_to_phys ((void *) last_frame)
-	 && j < sizeof (pdir) / sizeof (pdir[0]);
-       j ++, base = j * gb)
-    {
-      if (gb_pages > 0)
-	{
-	  PT_SET (&pdp, ADDR_PDP_INDEX (phys_to_kv (base)),
-		  pdpe (kv_to_phys (&pdir[j]), false, MEM_RWX,
-			true, true));
-	  pdp.allocated ++;
-
-	  gb_pages --;
-	}
-      else
-	{
-	  PT_SET (&pdp, ADDR_PDP_INDEX (phys_to_kv (base)),
-		  pdpe (kv_to_phys (&pdir[j]), false, MEM_RWX,
-			false, false));
-	  pdp.allocated ++;
-
-	  /* XXX: Grub doesn't report all the memory in the system.
-	     This wouldn't be too bad except that it stores some of
-	     its data structures in that memory!  Here we "round up"
-	     to the next gig.  This gets all the memory.  */
-	  uintptr_t last_frame_temp = last_frame;
-	  if (phys_to_kv (base) + gb - 1 > last_frame)
-	    {
-	      last_frame = phys_to_kv (base) + gb - 1;
-	      debug (0, "Setting last frame to %p -> %p",
-		     last_frame_temp, last_frame);
-	    }
-
-	  int i;
-	  for (i = 0;
-	       i < PTES && base <= kv_to_phys ((void *) last_frame);
-	       i ++, base += 1 << (9 + 12))
-	    {
-	      extern char _text, _etext;
-	      extern char _rodata, _erodata;
-	      extern char stack, stack_end;
-
-	      int access = MEM_RW;
-
-	      uintptr_t vbase = phys_to_kv (base);
-	      if (&_rodata <= vbase && vbase < &_erodata)
-		access = MEM_READABLE;
-	      if (&_text <= vbase && vbase < &_etext)
-		access = MEM_RX;
-	      if (&stack <= vbase && vbase < &stack_end)
-		/* We need an executable stack.  */
-		access = MEM_RWX;
-
-	      PT_SET (&pdir[j], i, pde (base, false, access, true, true));
-	      pdir[j].allocated ++;
-	    }
-
-	  debug (0, "i: %d, base: %p, last_frame_phys: %p",
-		 i, base, kv_to_phys ((void *) last_frame));
-
-	  last_frame = last_frame_temp;
-
-	  page_table_check (&pdir[j], false);
-	}
-    }
-
-  page_table_check (&pdp, false);
-
-  PT_SET (&pml4, ADDR_PML4_INDEX (KERNEL_OFFSET),
-	  pml4e (kv_to_phys (&pdp), false, MEM_RWX));
-  pml4.allocated ++;
-
-  page_table_check (&pml4, false);
-
-  asm ("mov %0, %%cr3" :: "r" (kv_to_phys (&pml4)));
-
-  pool_init ();
-
-  error_t err = hurd_slab_init (&mapping_slab,
-				sizeof (struct vm_mapping), 0,
-				mapping_slab_alloc,
-				mapping_slab_dealloc,
-				NULL, NULL, NULL);
-  assert (! err);
-
-  debug_register (&debug_command);
+#endif
 }
 
 static void
@@ -343,24 +226,19 @@ vm_as_install (struct thread *thread)
   current_as = thread;
 }
 
-void
-vm_thread_map (struct thread *thread, struct object_desc *desc,
-	       uintptr_t addr, uintptr_t access)
+struct map
 {
-  addr &= ~(PAGESIZE - 1);
+  struct page_table *pt;
+  int idx;
+};
 
-  struct vg_object *object = object_desc_to_object (desc);
-  uintptr_t page = kv_to_phys (object);
-
-  debug (5, OBJECT_NAME_FMT": mapping %"PRIxPTR" -> %"PRIxPTR,
-	 OBJECT_NAME_PRINTF ((struct vg_object *) (thread)),
-	 addr, page);
-
-  assert (addr + PAGESIZE < KERNEL_OFFSET);
-
-  vm_as_maybe_init (thread);
-
-  struct page_table *pt = thread->pml4;
+/* Return the PTE associated with ADDR building the page table up as
+   required.  ON_BEHALF_OF is only used for debugging purposes.  */
+static struct map
+vm_map (struct vg_object *on_behalf_of,
+	struct page_table *pml4, uintptr_t addr)
+{
+  struct page_table *pt = pml4;
   struct pte *entry;
 
 #define CONCAT(a, b) a##b
@@ -383,7 +261,8 @@ vm_thread_map (struct thread *thread, struct object_desc *desc,
 									\
 	debug (5, OBJECT_NAME_FMT": allocating at " #level "[%d]: "	\
 	       PTE_FMT " (%d allocated)",				\
-	       OBJECT_NAME_PRINTF ((struct vg_object *) (thread)),	\
+	       OBJECT_NAME_PRINTF (on_behalf_of				\
+				   ?: (struct vg_object *) root_activity), \
 	       idx, PTE_PRINTF (*entry), pt->allocated);		\
 									\
 	page_table_check (pt, false);					\
@@ -396,7 +275,8 @@ vm_thread_map (struct thread *thread, struct object_desc *desc,
 									\
 	debug (5, OBJECT_NAME_FMT": indexing " #level "[%d]: "		\
 	       PTE_FMT " (%d allocated)",				\
-	       OBJECT_NAME_PRINTF ((struct vg_object *) (thread)),	\
+	       OBJECT_NAME_PRINTF (on_behalf_of				\
+				   ?: (struct vg_object *) root_activity), \
 	       idx, PTE_PRINTF (*entry), pt->allocated);		\
       }									\
 									\
@@ -411,7 +291,32 @@ vm_thread_map (struct thread *thread, struct object_desc *desc,
   page_table_check (pt, true);
 
   int idx = ADDR_PT_INDEX (addr);
-  entry = &pt->entry[idx];
+  return (struct map) { pt, idx };
+}
+
+void
+vm_thread_map (struct thread *thread, struct object_desc *desc,
+	       uintptr_t addr, uintptr_t access)
+{
+  addr &= ~(PAGESIZE - 1);
+
+  struct vg_object *object = object_desc_to_object (desc);
+  uintptr_t page = kv_to_phys (object);
+
+  debug (5, OBJECT_NAME_FMT": mapping %"PRIxPTR" -> %"PRIxPTR,
+	 OBJECT_NAME_PRINTF ((struct vg_object *) (thread)),
+	 addr, page);
+
+  assert (addr + PAGESIZE < KERNEL_OFFSET);
+
+  vm_as_maybe_init (thread);
+
+  struct map map = vm_map ((struct vg_object *) thread, thread->pml4, addr);
+  struct page_table *pt = map.pt;
+  int idx = map.idx;
+
+  struct pte *entry = &pt->entry[idx];
+  assert (entry);
 
   if (entry->present)
     /* There is already a page mapped here...  */
@@ -684,6 +589,138 @@ vm_object_revoke (struct object_desc *desc, uintptr_t access)
 	/* Save the access bits.  */
 	update_access_dirty_bits (mapping);
     }
+}
+
+static void page_table_dump (int argc, char *argv[]);
+
+static struct debug_command debug_command =
+  {
+    "page-tables",
+    'p',
+    "Print a thread's page table structures",
+    page_table_dump
+  };
+
+void
+vm_init (void)
+{
+  /* Enable global pages.  */
+  x86_64_load_cr4 (X86_64_CR4_PGE, true);
+
+  /* Enable supervisor write protect.  */
+  x86_64_load_cr0 (X86_64_CR0_WP, true);
+
+  /* Enable the execute protection bit.  */
+  x86_64_load_efer (X86_64_EFER_NX, true);
+
+  int gb_pages = 0;
+  if ((cpuid (0x80000001).edx & (1 << 26)))
+    {
+      gb_pages = cpuid (0x80000019).ebx;
+      debug (0, "Support for %d 1GB pages found.", gb_pages);
+    }
+
+  /* Set up the kernel's page tables.  */
+  uint64_t gb = 1024 * 1024 * 1024;
+  int j;
+  uint64_t base;
+  for (j = 0, base = j * gb;
+       base <= kv_to_phys ((void *) last_frame)
+	 && j < sizeof (pdir) / sizeof (pdir[0]);
+       j ++, base = j * gb)
+    {
+      if (gb_pages > 0)
+	{
+	  PT_SET (&pdp, ADDR_PDP_INDEX ((uintptr_t) phys_to_kv (base)),
+		  pdpe (kv_to_phys (&pdir[j]), false, MEM_RWX,
+			true, true));
+	  pdp.allocated ++;
+
+	  gb_pages --;
+	}
+      else
+	{
+	  PT_SET (&pdp, ADDR_PDP_INDEX ((uintptr_t) phys_to_kv (base)),
+		  pdpe (kv_to_phys (&pdir[j]), false, MEM_RWX,
+			false, false));
+	  pdp.allocated ++;
+
+	  /* XXX: Grub doesn't report all the memory in the system.
+	     This wouldn't be too bad except that it stores some of
+	     its data structures in that memory!  Here we "round up"
+	     to the next gig.  This gets all the memory.  */
+	  uintptr_t last_frame_temp = last_frame;
+	  if ((uintptr_t) phys_to_kv ((uintptr_t) base) + gb - 1 > last_frame)
+	    {
+	      last_frame = (uintptr_t) phys_to_kv ((uintptr_t) base) + gb - 1;
+	      debug (0, "Setting last frame to %"PRIxPTR" -> %"PRIxPTR,
+		     last_frame_temp, last_frame);
+	    }
+
+	  int i;
+	  for (i = 0;
+	       i < PTES && base <= kv_to_phys ((void *) last_frame);
+	       i ++, base += 1 << (9 + 12))
+	    {
+	      extern char _text, _etext;
+	      extern char _rodata, _erodata;
+	      extern char stack, stack_end;
+
+	      int access = MEM_RW;
+
+	      uintptr_t vbase = (uintptr_t) phys_to_kv (base);
+	      if ((uintptr_t) &_rodata <= vbase
+		  && vbase < (uintptr_t) &_erodata)
+		access = MEM_READABLE;
+	      if ((uintptr_t) &_text <= vbase && vbase < (uintptr_t) &_etext)
+		access = MEM_RX;
+	      if ((uintptr_t) &stack <= vbase
+		  && vbase < (uintptr_t) &stack_end)
+		/* We need an executable stack.  */
+		access = MEM_RWX;
+
+	      PT_SET (&pdir[j], i, pde (base, false, access, true, true));
+	      pdir[j].allocated ++;
+	    }
+
+	  debug (0, "i: %d, base: %"PRIxPTR", last_frame_phys: %"PRIxPTR,
+		 i, base, kv_to_phys ((void *) last_frame));
+
+	  last_frame = last_frame_temp;
+
+	  page_table_check (&pdir[j], false);
+	}
+    }
+
+  page_table_check (&pdp, false);
+
+  PT_SET (&pml4, ADDR_PML4_INDEX (KERNEL_OFFSET),
+	  pml4e (kv_to_phys (&pdp), false, MEM_RWX));
+  pml4.allocated ++;
+
+  page_table_check (&pml4, false);
+
+  asm ("mov %0, %%cr3" :: "r" (kv_to_phys (&pml4)));
+
+  pool_init ();
+
+  error_t err = hurd_slab_init (&mapping_slab,
+				sizeof (struct vm_mapping), 0,
+				mapping_slab_alloc,
+				mapping_slab_dealloc,
+				NULL, NULL, NULL);
+  assert (! err);
+
+  struct map map = vm_map (NULL, &pml4, (uintptr_t) VG_TIME);
+
+  struct pte *entry = &map.pt->entry[map.idx];
+  assert (! entry->present);
+
+  debug (0, DEBUG_BOLD ("Mapping time to %p"), VG_TIME);
+  PT_SET (map.pt, map.idx, pte (kv_to_phys (&time_data),
+				true, MEM_READABLE, true));
+
+  debug_register (&debug_command);
 }
 
 void

@@ -33,5 +33,6 @@
 #include <viengoos/messenger.h>
 #include <viengoos/misc.h>
 #include <viengoos/thread.h>
+#include <viengoos/bits/sys.h>
 
 #endif

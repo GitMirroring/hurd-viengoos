@@ -260,8 +260,11 @@ thread_activate (struct activity *activity,
 
   if (utcb->activated_mode)
     {
-      debug (0, "Deferring exception delivery: thread in activated mode!"
-	     "(sp: %"PRIxPTR", ip: %"PRIxPTR")", sp, ip);
+      debug (0, "Deferring activation by "VG_OID_FMT": "
+	     "thread "OBJECT_NAME_FMT" in activated mode! "
+	     "(sp: %"PRIxPTR", ip: %"PRIxPTR")",
+	     object_oid ((struct vg_object *) messenger),
+	     OBJECT_NAME_PRINTF ((struct vg_object *) thread), sp, ip);
 
       if (! may_block)
 	return false;

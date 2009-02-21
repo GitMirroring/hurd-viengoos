@@ -54,6 +54,9 @@ enum
     /* The messenger is trying to transfer a message to another
        messenger or to a thread.  */
     MESSENGER_WAIT_TRANSFER_MESSAGE,
+
+    /* Reply when TIME_DATA.NS_SINCE_BOOT >= WAIT_REASON_RAW.  */
+    MESSENGER_SLEEP,
   };
 
 /* Messenger object.  */
@@ -163,8 +166,19 @@ struct messenger
   /* Why the messenger is on a wait queue.  */
   uint32_t wait_reason : 27;
   /* Additional information about the reason.  */
-  uint32_t wait_reason_arg;
-  uint32_t wait_reason_arg2;
+  struct
+  {
+    union
+    {
+      struct
+      {
+	uint32_t wait_reason_arg;
+	uint32_t wait_reason_arg2;
+      };
+
+      uint64_t wait_reason_raw;
+    };
+  };
 
 #ifndef NDEBUG
   /* Used for debugging futexes.  */
@@ -210,5 +224,13 @@ extern void messenger_unblock (struct activity *activity,
 /* Destroy the messenger MESSENGER: it is about to be deallocated.  */
 extern void messenger_destroy (struct activity *activity,
 			       struct messenger *messenger);
+
+extern struct vg_object *sleep_object;
+
+/* Enqueue the messenger MESSENGER on SLEEP_OBJECT and deliver it
+   after TIMEOUT nanoseconds.  */
+extern void messenger_sleep (struct activity *activity,
+			     struct messenger *messenger,
+			     uint64_t timeout);
 
 #endif
