@@ -13,6 +13,7 @@
 #include <hurd/storage.h>
 #include <hurd/startup.h>
 #include <hurd/anonymous.h>
+#include <viengoos/misc.h>
 
 static vg_addr_t activity;
 
