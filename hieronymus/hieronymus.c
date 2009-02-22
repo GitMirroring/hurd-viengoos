@@ -91,9 +91,6 @@ now (void)
   struct timeval t;
   struct timezone tz;
 
-  /* XXX */
-  return 0;
-
   if (gettimeofday( &t, &tz ) == -1)
     return 0;
   return (t.tv_sec * 1000000ULL + t.tv_usec);
@@ -312,7 +309,7 @@ main (int argc, char *argv[])
 		     modules[i].name, modules[i].delay,
 		     modules[i].delay - (int) ((start - epoch) / 1000000ULL));
 
-	      if (/* XXX */ 1 || modules[i].delay * 1000000ULL < start - epoch)
+	      if (modules[i].delay * 1000000ULL < start - epoch)
 		{
 		  started ++;
 		  modules[i].delay = -1U;
