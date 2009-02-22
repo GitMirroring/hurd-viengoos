@@ -45,9 +45,9 @@ extern struct hurd_startup_data *__hurd_startup_data;
 #if __WORDSIZE == 32
 # define DATA_ADDR_MAX (0xC0000000ULL)
 #elif __WORDSIZE == 64
-/* XXX: For now, assume that we have 48 bits of virtual address
+/* XXX: For now, assume that we have 47 bits of virtual address
    space.  */
-# define DATA_ADDR_MAX (1ULL << 48)
+# define DATA_ADDR_MAX (1ULL << 47)
 #else
 # error __WORDSIZE not defined or invalid.
 #endif
@@ -439,9 +439,14 @@ as_alloc_slow (int width)
 
   error_t err;
 
-  if (! as_walk (find_free_slot, 1 << vg_cap_void | 1 << vg_cap_folio,
-		 (void *) &slot))
-    panic ("Failed to find a free slot!");
+  if (! as_walk (find_free_slot, 1 << vg_cap_void, (void *) &slot))
+    {
+      debug (0, "Failed to find a free slot that covers at least %d bits!",
+	     width);
+      vg_as_dump (VG_ADDR_VOID, VG_ADDR_VOID);
+      panic ("Failed to find a free slot that covers at least %d bits!",
+	     width);
+    }
   assert (! VG_ADDR_IS_VOID (slot));
 
   /* Set the guard on the slot.  */
@@ -800,9 +805,9 @@ as_walk (int (*visit) (vg_addr_t addr,
 	      assert (err == 0);
 	    }
 
-	  addr
-	    = vg_addr_extend (addr, VG_CAP_ADDR_TRANS_GUARD (properties.addr_trans),
-			   VG_CAP_ADDR_TRANS_GUARD_BITS (properties.addr_trans));
+	  addr = vg_addr_extend
+	    (addr, VG_CAP_ADDR_TRANS_GUARD (properties.addr_trans),
+	     VG_CAP_ADDR_TRANS_GUARD_BITS (properties.addr_trans));
 
 	  switch (type)
 	    {
@@ -907,9 +912,9 @@ as_walk (int (*visit) (vg_addr_t addr,
 	      goto restart;
 	    }
 
-	  addr
-	    = vg_addr_extend (addr, VG_CAP_ADDR_TRANS_GUARD (properties.addr_trans),
-			   VG_CAP_ADDR_TRANS_GUARD_BITS (properties.addr_trans));
+	  addr = vg_addr_extend
+	    (addr, VG_CAP_ADDR_TRANS_GUARD (properties.addr_trans),
+	     VG_CAP_ADDR_TRANS_GUARD_BITS (properties.addr_trans));
 
 	  switch (type)
 	    {
