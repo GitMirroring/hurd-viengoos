@@ -64,7 +64,7 @@ static inline uint64_t
 now (void)
 {
 #ifdef __gnu_hurd_viengoos__
-  return VG_TIME->ns_since_boot * 1000;
+  return VG_TIME->ns_since_boot / 1000;
 #else
   struct timeval t;
   struct timezone tz;
