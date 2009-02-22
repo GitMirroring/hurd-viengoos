@@ -169,6 +169,7 @@ if ARCH_X86_64
 else
   EXTRA_CFLAGS =
 endif
+EXTRA_CFLAGS += -D_I386MACH_ALLOW_HW_INTERRUPTS
 
 .PHONY: newlib-build/build.stamp
 newlib-build/build.stamp: newlib-build/configure.stamp
