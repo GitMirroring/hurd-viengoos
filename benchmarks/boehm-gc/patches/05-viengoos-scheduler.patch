@@ -6,9 +6,9 @@ Patch to support the Viengoos specific scheduler.  To disable it, set
 GC_viengoos_scheduler to 0.
 
 
-diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.sub -x configure gc.orig/allchblk.c gc/allchblk.c
+diff -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.in -rup gc.orig/allchblk.c gc/allchblk.c
 --- gc.orig/allchblk.c	2007-06-07 02:40:07.000000000 +0200
-+++ gc/allchblk.c	2008-07-05 16:08:59.000000000 +0200
++++ gc/allchblk.c	2009-02-21 02:15:48.000000000 +0100
 @@ -117,7 +117,9 @@ void GC_print_hblkfreelist()
        while (h != 0) {
          hhdr = HDR(h);
@@ -229,9 +229,9 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
      if (0 == hbp) return 0;
  	
      /* Add it to map of valid blocks */
-diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.sub -x configure gc.orig/alloc.c gc/alloc.c
+diff -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.in -rup gc.orig/alloc.c gc/alloc.c
 --- gc.orig/alloc.c	2007-06-22 04:40:30.000000000 +0200
-+++ gc/alloc.c	2008-07-08 16:52:55.000000000 +0200
++++ gc/alloc.c	2009-02-21 02:32:36.000000000 +0100
 @@ -15,6 +15,13 @@
   *
   */
@@ -275,7 +275,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
 +  for (;;)
 +    {
 +      struct vg_activity_info info;
-+      error_t err = vg_activity_info (ACTIVITY,
++      error_t err = vg_activity_info (VG_ADDR_VOID, ACTIVITY,
 +				      vg_activity_info_stats
 +				      | vg_activity_info_pressure,
 +				      period, &info);
@@ -297,14 +297,14 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
 +	  break;
 +
 +	default:
-+	  panic ("Unknown event and unrequested event: %d", info.event);
++	  panic ("Unknown event and unrequested event: %"PRIdPTR, info.event);
 +	}
 +
 +      if (0)
-+	printf ("%x: %s: %d alloced: %d, heap: %d, "
++	printf (VG_THREAD_ID_FMT": %s: %d alloced: %d, heap: %d, "
 +		"mapped:%d, unmapped: %d, available: %d, "
 +		"low-water: %d\n",
-+		l4_myself (),
++		hurd_myself (),
 +		info.event == vg_activity_info_stats
 +		? "Period" : DEBUG_BOLD ("PRESSURE"),
 +		(int) (info.event == vg_activity_info_stats
@@ -373,7 +373,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
 +		printf ("Scheduling GC: (%u) alloced: %dkb, heap: %dkb, "
 +			"mapped: %dkb, unmapped: %dkb, available: %dkb, "
 +			"low-water: %dkb\n",
-+			GC_gc_no,
++			(int) GC_gc_no,
 +			(int) alloced / 1024,
 +			(int) GC_get_heap_size () / 1024,
 +			(int) (GC_get_heap_size () - GC_unmapped_bytes)
@@ -525,9 +525,9 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
 +	  GC_dirty_maintained ? "" : "not ");
 +  printf("%d collections\n", (int) GC_gc_no);
 +  printf("Heap size: %d (%d kb)\n",
-+	 GC_get_heap_size(), GC_get_heap_size() / 1024);
++	 (int) GC_get_heap_size(), (int) (GC_get_heap_size() / 1024));
 +  printf("Total bytes allocated: %d (%d kb)\n",
-+	 GC_get_total_bytes (), GC_get_total_bytes () / 1024);
++	 (int) GC_get_total_bytes (), (int) (GC_get_total_bytes () / 1024));
 +
 +  profile_stats_dump ();
 +}
@@ -645,41 +645,15 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
 +    }
 +}
 +#endif
-diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.sub -x configure gc.orig/include/private/gcconfig.h gc/include/private/gcconfig.h
---- gc.orig/include/private/gcconfig.h	2008-07-08 16:47:51.000000000 +0200
-+++ gc/include/private/gcconfig.h	2008-07-02 16:17:26.000000000 +0200
-@@ -1087,6 +1087,8 @@
- #   ifdef LINUX
- #	define OS_TYPE "LINUX"
- #       define LINUX_STACKBOTTOM
-+#     define USE_MMAP
-+#     define USE_MUNMAP
- #	if 0
- #	  define HEURISTIC1
- #         undef STACK_GRAN
-@@ -1278,6 +1280,12 @@
- #     define DATAEND ((ptr_t) (_end))
- /* #     define MPROTECT_VDB  Not quite working yet? */
- #     undef DYNAMIC_LOADING
-+
-+#     include <hurd/addr.h>
-+extern vg_addr_t gc_activity __attribute__ ((weak));
-+#     define ACTIVITY (&gc_activity ? gc_activity : VG_ADDR_VOID)
-+extern int GC_available_bytes;
-+
- #   endif
- #   ifdef DARWIN
- #     define OS_TYPE "DARWIN"
-diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.sub -x configure gc.orig/os_dep.c gc/os_dep.c
+diff -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.in -rup gc.orig/os_dep.c gc/os_dep.c
 --- gc.orig/os_dep.c	2007-06-29 21:17:44.000000000 +0200
-+++ gc/os_dep.c	2008-07-08 16:39:31.000000000 +0200
-@@ -2064,6 +2064,18 @@ ptr_t GC_unmap_end(ptr_t start, size_t b
++++ gc/os_dep.c	2009-02-21 02:33:55.000000000 +0100
+@@ -2064,6 +2064,17 @@ ptr_t GC_unmap_end(ptr_t start, size_t b
      return end_addr;
  }
  
 +#ifdef __gnu_hurd_viengoos__
-+#include <hurd/viengoosh>
-+#include <hurd/viengoos.h>
++#include <viengoos/addr.h>
 +#include <hurd/as.h>
 +
 +extern vg_addr_t gc_activity __attribute__ ((weak));
@@ -692,7 +666,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
  /* Under Win32/WinCE we commit (map) and decommit (unmap)	*/
  /* memory using	VirtualAlloc and VirtualFree.  These functions	*/
  /* work on individual allocations of virtual memory, made	*/
-@@ -2077,10 +2089,12 @@ ptr_t GC_unmap_end(ptr_t start, size_t b
+@@ -2077,10 +2088,12 @@ ptr_t GC_unmap_end(ptr_t start, size_t b
  /* round the endpoints in both places.				*/
  void GC_unmap(ptr_t start, size_t bytes)
  {
@@ -706,7 +680,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
  #   if defined(MSWIN32) || defined(MSWINCE)
        while (len != 0) {
            MEMORY_BASIC_INFORMATION mem_info;
-@@ -2095,6 +2109,9 @@ void GC_unmap(ptr_t start, size_t bytes)
+@@ -2095,6 +2108,9 @@ void GC_unmap(ptr_t start, size_t bytes)
  	  start_addr += free_len;
  	  len -= free_len;
        }
@@ -716,7 +690,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
  #   else
        /* We immediately remap it to prevent an intervening mmap from	*/
        /* accidentally grabbing the same address space.			*/
-@@ -2107,19 +2124,25 @@ void GC_unmap(ptr_t start, size_t bytes)
+@@ -2107,19 +2123,25 @@ void GC_unmap(ptr_t start, size_t bytes)
        }
        GC_unmapped_bytes += len;
  #   endif
@@ -743,7 +717,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
        while (len != 0) {
            MEMORY_BASIC_INFORMATION mem_info;
  	  GC_word alloc_len;
-@@ -2137,11 +2160,14 @@ void GC_remap(ptr_t start, size_t bytes)
+@@ -2137,11 +2159,14 @@ void GC_remap(ptr_t start, size_t bytes)
  	  start_addr += alloc_len;
  	  len -= alloc_len;
        }
@@ -759,7 +733,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
        result = mprotect(start_addr, len,
  		        PROT_READ | PROT_WRITE | OPT_PROT_EXEC);
        if (result != 0) {
-@@ -2152,6 +2178,9 @@ void GC_remap(ptr_t start, size_t bytes)
+@@ -2152,6 +2177,9 @@ void GC_remap(ptr_t start, size_t bytes)
        }
        GC_unmapped_bytes -= len;
  #   endif
@@ -769,7 +743,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
  }
  
  /* Two adjacent blocks have already been unmapped and are about to	*/
-@@ -2160,6 +2189,8 @@ void GC_remap(ptr_t start, size_t bytes)
+@@ -2160,6 +2188,8 @@ void GC_remap(ptr_t start, size_t bytes)
  /* unmapped due to alignment constraints.				*/
  void GC_unmap_gap(ptr_t start1, size_t bytes1, ptr_t start2, size_t bytes2)
  {
@@ -778,7 +752,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
      ptr_t start1_addr = GC_unmap_start(start1, bytes1);
      ptr_t end1_addr = GC_unmap_end(start1, bytes1);
      ptr_t start2_addr = GC_unmap_start(start2, bytes2);
-@@ -2170,7 +2201,7 @@ void GC_unmap_gap(ptr_t start1, size_t b
+@@ -2170,7 +2200,7 @@ void GC_unmap_gap(ptr_t start1, size_t b
      GC_ASSERT(start1 + bytes1 == start2);
      if (0 == start1_addr) start_addr = GC_unmap_start(start1, bytes1 + bytes2);
      if (0 == start2_addr) end_addr = GC_unmap_end(start1, bytes1 + bytes2);
@@ -787,7 +761,7 @@ diff -uprN -x '*.applied' -x config.guess -x '*~' -x autom4te.cache -x config.su
      len = end_addr - start_addr;
  #   if defined(MSWIN32) || defined(MSWINCE)
        while (len != 0) {
-@@ -2190,6 +2221,9 @@ void GC_unmap_gap(ptr_t start1, size_t b
+@@ -2190,6 +2220,9 @@ void GC_unmap_gap(ptr_t start1, size_t b
        if (len != 0 && munmap(start_addr, len) != 0) ABORT("munmap failed");
        GC_unmapped_bytes += len;
  #   endif

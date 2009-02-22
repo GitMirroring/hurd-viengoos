@@ -113,7 +113,7 @@ helper (void *arg)
     /* First the main thread.  */
     error_t err;
 
-    err = vg_activity_info (gc_activity, vg_activity_info_stats,
+    err = vg_activity_info (VG_ADDR_VOID, gc_activity, vg_activity_info_stats,
 			    stat_count == 0
 			    ? 0 : stats[stat_count - 1].period + 1,
 			    &info);
@@ -132,7 +132,8 @@ helper (void *arg)
     stats[stat_count].iter = iter;
 
     /* Then, the hog.  */
-    err = vg_activity_info (hog_activity, vg_activity_info_stats,
+    err = vg_activity_info (VG_ADDR_VOID, hog_activity,
+			    vg_activity_info_stats,
 			    stat_count == 0
 			    ? 0 : stats[stat_count - 1].period + 1,
 			    &info);
@@ -245,7 +246,8 @@ helper_fork (void)
     panic ("Failed to allocate main activity");
 
   struct vg_object_name name;
-  snprintf (&name.name[0], sizeof (name.name), "gc.%x", l4_myself ());
+  snprintf (&name.name[0], sizeof (name.name), "gc."VG_THREAD_ID_FMT,
+	    hurd_myself ());
   vg_object_name (VG_ADDR_VOID, gc_activity, name);
 
   hog_activity = storage_alloc (VG_ADDR_VOID,
@@ -254,7 +256,8 @@ helper_fork (void)
   if (VG_ADDR_IS_VOID (hog_activity))
     panic ("Failed to allocate hog activity");
 
-  snprintf (&name.name[0], sizeof (name.name), "hog.%x", l4_myself ());
+  snprintf (&name.name[0], sizeof (name.name), "hog."VG_THREAD_ID_FMT,
+	    hurd_myself ());
   vg_object_name (VG_ADDR_VOID, hog_activity, name);
 
   /* We give the main thread and the hog the same priority and
@@ -267,15 +270,16 @@ helper_fork (void)
   in.child_rel.priority = 2;
   in.child_rel.weight = 20;
 
-  err = vg_activity_policy (VG_ADDR_VOID,
+  extern struct hurd_startup_data *__hurd_startup_data;
+  err = vg_activity_policy (VG_ADDR_VOID, __hurd_startup_data->activity,
 			    VG_ACTIVITY_POLICY_CHILD_REL_SET, in, &out);
   assert (err == 0);
 
-  err = vg_activity_policy (hog_activity,
+  err = vg_activity_policy (VG_ADDR_VOID, hog_activity,
 			    VG_ACTIVITY_POLICY_SIBLING_REL_SET, in, &out);
   assert (err == 0);
 
-  err = vg_activity_policy (gc_activity,
+  err = vg_activity_policy (VG_ADDR_VOID, gc_activity,
 			    VG_ACTIVITY_POLICY_SIBLING_REL_SET, in, &out);
   assert (err == 0);
 
@@ -460,6 +464,8 @@ static void TimeConstruction(int depth) {
 }
 
 int main() {
+  debug (0, "In main");
+
   extern int GC_print_stats;
   // GC_print_stats = 1;
   extern int GC_viengoos_scheduler;
@@ -475,7 +481,8 @@ int main() {
         long    tStart, tFinish;
         long    tElapsed;
   	int	i, d;
-	double 	*array;
+#define DOUBLE long long int
+	DOUBLE 	*array;
 
 #ifdef GC
  // GC_full_freq = 30;
@@ -483,9 +490,9 @@ int main() {
  // GC_enable_incremental();
 #endif
 	printf("Garbage Collector Test\n");
- 	printf(" Live storage will peak at %d bytes.\n\n",
+ 	printf(" Live storage will peak at %"PRIdPTR" bytes.\n\n",
                2 * sizeof(Node0) * TreeSize(kLongLivedTreeDepth) +
-               sizeof(double) * kArraySize);
+               sizeof(DOUBLE) * kArraySize);
         printf(" Stretching memory with a binary tree of depth %d\n",
                kStretchTreeDepth);
         PrintDiagnostics();
@@ -513,18 +520,18 @@ int main() {
         Populate(kLongLivedTreeDepth, longLivedTree);
 
         // Create long-lived array, filling half of it
-	DEBUG(" Creating a long-lived array of %d doubles\n", kArraySize);
+	DEBUG(" Creating a long-lived array of %d DOUBLEs\n", kArraySize);
 #	ifndef GC
-          array = malloc(kArraySize * sizeof(double));
+          array = malloc(kArraySize * sizeof(DOUBLE));
 #	else
 #	  ifndef NO_PTRFREE
-            array = GC_MALLOC_ATOMIC(sizeof(double) * kArraySize);
+            array = GC_MALLOC_ATOMIC(sizeof(DOUBLE) * kArraySize);
 #	  else
-            array = GC_MALLOC(sizeof(double) * kArraySize);
+            array = GC_MALLOC(sizeof(DOUBLE) * kArraySize);
 #	  endif
 #	endif
         for (i = 0; i < kArraySize/2; ++i) {
-                array[i] = 1.0/i;
+	  array[i] = (DOUBLE)1/(i+1);
         }
         PrintDiagnostics();
 
@@ -538,7 +545,7 @@ int main() {
     }
 
 
-        if (longLivedTree == 0 || array[1000] != 1.0/1000)
+  if (longLivedTree == 0 || array[1000] != (DOUBLE)1/(1000+1))
 		fprintf(stderr, "Failed\n");
                                 // fake reference to LongLivedTree
                                 // and array
@@ -571,7 +578,7 @@ int main() {
 	    int i;
 	    for (i = 0; i < stat_count; i ++)
 	      {
-		printf ("%lld.%lld\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
+		printf ("%"PRIdPTR".%"PRIdPTR"\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n",
 			stats[i].time / 1000000,
 			(stats[i].time / 100000) % 10,
 			stats[i].period,
