@@ -457,7 +457,6 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 			   VG_ADDR_PRINTF (fault),
 			   AF_REGS_PRINTF (activation_frame));
 
-		    vg_debugger ();
 		    backtrace_print ();
 
 		    siginfo_t si;
