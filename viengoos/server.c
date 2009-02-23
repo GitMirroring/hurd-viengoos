@@ -122,8 +122,12 @@ page_fault_handler (struct thread *thread, uintptr_t fault, int access)
 	 (fault & MEM_WRITABLE) ? "Write" : "Read", fault,
 	 thread_ip (thread), thread_sp (thread));
 
-  thread->last_fault = fault;
-  thread->last_fault_ip = thread_ip (thread);
+  thread->last_fault[thread->last_fault_idx] = fault;
+  thread->last_fault_ip[thread->last_fault_idx] = thread_ip (thread);
+  thread->last_fault_idx ++;
+  if (thread->last_fault_idx
+      == sizeof (thread->last_fault) / sizeof (thread->last_fault[0]))
+    thread->last_fault_idx = 0;
 
   struct activity *activity
     = (struct activity *) vg_cap_to_object (root_activity,

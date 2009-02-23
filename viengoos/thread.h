@@ -86,8 +86,9 @@ struct thread
   struct vg_object_name name;
 
   /* The last fault.  */
-  uintptr_t last_fault;
-  uintptr_t last_fault_ip;
+  int last_fault_idx;
+  uintptr_t last_fault[4];
+  uintptr_t last_fault_ip[4];
 
   enum thread_state state;
   struct list_node run_queue_node;
