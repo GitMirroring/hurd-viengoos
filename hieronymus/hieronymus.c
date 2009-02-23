@@ -176,6 +176,11 @@ main (int argc, char *argv[])
   epoch = now ();
 
   module_count = sizeof (modules) / sizeof (modules[0]);
+  if (module_count == 0)
+    {
+      printf (DEBUG_BOLD ("No modules to start.") "\n");
+      exit (1);
+    }
 
   vg_addr_t a[module_count];
   activities = &a[0];
@@ -285,7 +290,8 @@ main (int argc, char *argv[])
 	  if (i != module_count)
 	    {
 	      debug (5, "Freeing " VG_ADDR_FMT "(" VG_ADDR_FMT "), a %s",
-		     VG_ADDR_PRINTF (desc->object), VG_ADDR_PRINTF (desc->storage),
+		     VG_ADDR_PRINTF (desc->object),
+		     VG_ADDR_PRINTF (desc->storage),
 		     vg_cap_type_string (desc->type));
 	      storage_free (desc->storage, true);
 	    }
@@ -330,7 +336,8 @@ main (int argc, char *argv[])
 	  debug (0, "Waiting %"PRIu64" seconds before starting %s",
 		 (deadline - (start - epoch)) / 1000000,
 		 next);
-	  sleep ((deadline - (start - epoch)) / 1000000);
+	  vg_sleep (VG_ADDR_VOID, VG_ADDR_VOID,
+		    (deadline - (start - epoch)) * 1000);
 	}
     }
 
