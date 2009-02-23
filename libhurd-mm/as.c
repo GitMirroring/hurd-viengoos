@@ -375,9 +375,9 @@ as_allocate_page_table (vg_addr_t addr)
 
 #define DESC_ADDITIONAL ((PAGESIZE + sizeof (struct hurd_object_desc) - 1) \
 			 / sizeof (struct hurd_object_desc))
-static struct hurd_object_desc __attribute__((aligned(PAGESIZE)))
+struct hurd_object_desc __attribute__((aligned(PAGESIZE)))
   desc_additional[DESC_ADDITIONAL];
-static int desc_additional_count;
+int desc_additional_count;
 
 /* Find an appropriate slot for an object.  */
 struct hurd_object_desc *
@@ -467,7 +467,7 @@ as_alloc_slow (int width)
   assertx ((((uintptr_t) &desc_additional[0]) & (PAGESIZE - 1)) == 0,
 	   "%p", &desc_additional[0]);
 
-  debug (5, "Allocating space for " VG_ADDR_FMT
+  debug (5, "Allocating slot for " VG_ADDR_FMT
 	 "; using additional descriptor %d",
 	 VG_ADDR_PRINTF (slot), desc_additional_count);
 

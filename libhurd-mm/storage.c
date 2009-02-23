@@ -538,6 +538,9 @@ storage_check_reserve (bool i_may_have_lock)
 				  i_may_have_lock);
 }
 
+extern struct hurd_object_desc desc_additional[];
+extern int desc_additional_count;
+
 #undef storage_alloc
 struct storage
 storage_alloc (vg_addr_t activity,
@@ -667,7 +670,7 @@ storage_alloc (vg_addr_t activity,
 
   struct vg_object *shadow = desc->shadow;
   struct vg_cap *cap = NULL;
-  if (likely (!! shadow))
+  if (likely (shadow))
     {
       cap = &shadow->caps[idx];
       VG_CAP_PROPERTIES_SET (cap, VG_CAP_PROPERTIES (policy,
@@ -675,7 +678,15 @@ storage_alloc (vg_addr_t activity,
       cap->type = type;
     }
   else
-    assert (! as_init_done);
+    {
+      assert (! as_init_done);
+
+      struct hurd_object_desc *desc = &desc_additional[desc_additional_count];
+      desc_additional_count ++;
+
+      desc->object = desc->storage = object;
+      desc->type = type;
+    }
 
   /* We drop DESC->LOCK.  */
   assert (desc->owner == hurd_myself ());
@@ -694,6 +705,8 @@ storage_alloc (vg_addr_t activity,
     /* We also have to update the shadow for VG_ADDR.  Unfortunately, we
        don't have the cap although the caller might.  */
     {
+      assert (as_init_done);
+
       bool ret = as_slot_lookup_use
 	(addr,
 	 ({
@@ -750,6 +763,10 @@ storage_free_ (vg_addr_t object, bool unmap_now)
   ss_mutex_lock (&storage->lock);
   assert (storage->owner == vg_niltid);
   storage->owner = hurd_myself ();
+
+  debug (5, "Folio: "VG_ADDR_FMT", shadow: %p, %d free, mode: %d",
+	 VG_ADDR_PRINTF (storage->folio),
+	 storage->shadow, storage->free, storage->mode);
 
   atomic_increment (&free_count);
   storage->free ++;
