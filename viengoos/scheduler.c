@@ -105,8 +105,8 @@ schedule (struct thread *thread)
     {
       if (current_thread->state == THREAD_SUSPENDED)
 	deschedule_current_thread (true);
-      else if (unlikely (time_data.ns_since_boot - quantum_start
-			 >= current_thread->time))
+      else if (unlikely ((int64_t) time_data.ns_since_boot - quantum_start
+			 >= (int64_t) current_thread->time))
 	{
 	  assert (current_thread->state == THREAD_RUNNING);
 
@@ -162,8 +162,12 @@ schedule (struct thread *thread)
 	  assert (t->time <= 0);
 
 	  t->time += TS;
-	  if (t->time > TS)
-	    t->time = TS;
+	  if (t->time > TS + TS / 2)
+	    /* Can hold over at most half a time slice.  */
+	    t->time = TS + TS / 2;
+	  if (t->time < TS / 10)
+	    /* The minimum is a tenth of a slice. */
+	    t->time = TS / 10;
 
 	  t->last_payout = last_payout;
 	}
