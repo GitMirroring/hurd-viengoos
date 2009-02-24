@@ -42,15 +42,23 @@ returner (void)
   panic ("Failed to schedule something!!!");
 }
 
+#ifndef NDEBUG
+uintptr_t user_ret;
+#endif
+
 static void __attribute__ ((used))
 dummy (void)
 {
 #define S_(x) #x
 #define S(x) S_(x)
-  /* On entry, RCX contains the old RIP.  */
+  /* On entry, RCX contains the user's RIP and R11 the user's flags.  */
   asm volatile
     (".global syscall_entry\n\t"
      "syscall_entry:\n\t"
+
+#ifndef NDEBUG
+     "mov %%rbp, user_ret\n\t"
+#endif
 
      /* Save the user's RSP in RBP and switch to the kernel stack.  */
      "mov %%rsp, %%rbp\n\t"
