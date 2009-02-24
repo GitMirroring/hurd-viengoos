@@ -116,19 +116,23 @@ schedule (struct thread *thread)
 	}
     }
 
-  if (likely (! thread && current_thread))
+  if (likely (current_thread)
+      && (likely (! thread) || thread == current_thread))
     /* We don't have to switch and the current thread hasn't exceed
        its allowance.  Keep it on the CPU.  */
     return;
 
   if (thread)
-    /* The caller specified a thread to run.  Use it.  */
+    /* The caller specified a different thread to run.  Use it.  */
     {
       assert (thread->state == THREAD_RUNNABLE
 	      || thread->state == THREAD_SUSPENDED);
 
       if (thread->state == THREAD_RUNNABLE)
 	thread_remove_from_run_queue (thread);
+      else
+	/* The specified thread is not runnable.  */
+	thread = NULL;
     }
 
   if (! thread)

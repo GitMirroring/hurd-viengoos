@@ -27,7 +27,7 @@ extern struct thread *current_thread;
 
 /* Schedule thread THREAD to run next.  If thread is NULL, selects a
    new thread.  */
-extern void thread_schedule (struct thread *thread);
+extern void schedule (struct thread *thread);
 
 extern void thread_make_runnable (struct thread *thread);
 
