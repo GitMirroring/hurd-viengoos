@@ -1459,6 +1459,8 @@ dispatcher (uintptr_t flags,
 
 	folio_object_content_set (folio,
 				  objects_folio_offset (target), false);
+	memory_object_destroy (principal, target);
+	memory_frame_free ((uintptr_t) target);
 
 	vg_object_discard_reply (activity, reply);
 	break;
