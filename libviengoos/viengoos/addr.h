@@ -58,14 +58,14 @@ typedef struct vg_addr vg_addr_t;
 #define VG_ADDR_PRINTF(addr_) vg_addr_prefix ((addr_)), vg_addr_depth ((addr_))
 
 /* Create an address given a prefix and a depth.  */
-#define VG_ADDR(prefix_, depth_) \
-  ({ \
-    uint64_t p_ = (prefix_); \
-    uint64_t d_ = (depth_); \
-    assert (0 <= d_ && d_ <= VG_ADDR_BITS); \
-    assert ((p_ & ((1 << (VG_ADDR_BITS - d_)) - 1)) == 0); \
-    assert (p_ < (1ULL << VG_ADDR_BITS)); \
-    (struct vg_addr) { (p_ << 1ULL) | (1ULL << (VG_ADDR_BITS - d_)) }; \
+#define VG_ADDR(prefix_, depth_)					\
+  ({									\
+    uint64_t p_ = (prefix_);						\
+    uint64_t d_ = (depth_);						\
+    assert (0 <= d_ && d_ <= VG_ADDR_BITS);				\
+    assert ((p_ & ((UINT64_C (1) << (VG_ADDR_BITS - d_)) - 1)) == 0);	\
+    assert (p_ < (UINT64_C (1) << VG_ADDR_BITS));			\
+    (struct vg_addr) { (p_ << 1) | (UINT64_C (1) << (VG_ADDR_BITS - d_)) }; \
   })
 
 /* Create an address given a prefix and a depth.  Appropriate for use
