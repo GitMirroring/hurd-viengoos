@@ -466,7 +466,7 @@ ager (void)
   int inactive = 0;
 
   ss_mutex_lock (&kernel_lock);
-  profile_start ((uintptr_t) &ager_loop, "ager", NULL);
+  profile_start ((uintptr_t) &ager, "ager", NULL);
 
   int frames = (last_frame - first_frame + PAGESIZE) / PAGESIZE;
   int frame;
@@ -586,7 +586,7 @@ ager (void)
 	ACTIVITY_STATS (desc->activity)->clean ++;
     }
 
-  profile_end ((uintptr_t) &ager_loop);
+  profile_end ((uintptr_t) &ager);
   ss_mutex_unlock (&kernel_lock);
 
   /* Update statistics every two seconds.  */
