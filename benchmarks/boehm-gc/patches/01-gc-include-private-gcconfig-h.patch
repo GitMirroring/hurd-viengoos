@@ -4,8 +4,9 @@ exit $?
 
 Tweak the configuration.
 
---- gc.orig/include/private/gcconfig.h	2007-06-29 02:00:09.000000000 +0200
-+++ gc/include/private/gcconfig.h	2009-02-21 02:28:37.000000000 +0100
+diff -urp -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.in gc/include/private/gcconfig.h gc.new/include/private/gcconfig.h
+--- gc/include/private/gcconfig.h	2007-06-29 02:00:09.000000000 +0200
++++ gc.new/include/private/gcconfig.h	2009-02-23 22:59:56.000000000 +0100
 @@ -451,7 +451,28 @@
  #     define  HURD
  #     define  I386
@@ -32,7 +33,7 @@ Tweak the configuration.
 +#     include <viengoos/addr.h>
 +extern vg_addr_t gc_activity __attribute__ ((weak));
 +#     define ACTIVITY (&gc_activity ? gc_activity : VG_ADDR_VOID)
-+extern int GC_available_bytes;
++extern uintptr_t GC_available_bytes;
  # endif
  # if defined(__TANDEM)
      /* Nonstop S-series */
