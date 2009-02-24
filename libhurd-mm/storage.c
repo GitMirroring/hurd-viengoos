@@ -175,6 +175,12 @@ storage_desc_slab_alloc (void *hook, size_t size, void **ptr)
 {
   assert (size == PAGESIZE);
 
+  /* The following code is safe: storage_desc_slab_alloc is only
+     called with the slab's lock held.  Hence, it is not possible that
+     two threads race on SLAB_SPACE_RESERVE.  However, we do need to
+     use an atomic exchange as there may be a race allocating a buffer
+     in check_slab_space_reserve, which we solve using an atomic
+     exchange.  Therefore, any update must use an atomic exchange.  */
   void *buffer = (void *) atomic_exchange_acq (&slab_space_reserve, NULL);
   assert (buffer);
 
@@ -191,8 +197,7 @@ storage_desc_slab_dealloc (void *hook, void *buffer, size_t size)
 
   assert (size == PAGESIZE);
 
-  vg_addr_t addr = vg_addr_chop (VG_PTR_TO_ADDR (buffer), PAGESIZE_LOG2);
-  storage_free (addr, false);
+  storage_free (VG_PTR_TO_PAGE (buffer), false);
 
   return 0;
 }
@@ -482,11 +487,11 @@ storage_check_reserve_internal (bool force_allocate,
 
   /* Allocate and fill a descriptor.  */
   struct storage_desc *s = storage_desc_alloc ();
+  memset (s, 0, sizeof (*s));
 
   s->lock = (ss_mutex_t) 0;
   s->owner = vg_niltid;
   s->folio = addr;
-  memset (&s->alloced, 0, sizeof (s->alloced));
   s->free = VG_FOLIO_OBJECTS;
 
   if (likely (as_init_done))

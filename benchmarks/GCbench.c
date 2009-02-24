@@ -232,6 +232,7 @@ helper (void *arg)
 
 
 pthread_t helper_tid;
+extern char *program_name;
 
 void
 helper_fork (void)
@@ -246,8 +247,7 @@ helper_fork (void)
     panic ("Failed to allocate main activity");
 
   struct vg_object_name name;
-  snprintf (&name.name[0], sizeof (name.name), "gc."VG_THREAD_ID_FMT,
-	    hurd_myself ());
+  snprintf (&name.name[0], sizeof (name.name), "%s.gc", program_name);
   vg_object_name (VG_ADDR_VOID, gc_activity, name);
 
   hog_activity = storage_alloc (VG_ADDR_VOID,
@@ -256,8 +256,7 @@ helper_fork (void)
   if (VG_ADDR_IS_VOID (hog_activity))
     panic ("Failed to allocate hog activity");
 
-  snprintf (&name.name[0], sizeof (name.name), "hog."VG_THREAD_ID_FMT,
-	    hurd_myself ());
+  snprintf (&name.name[0], sizeof (name.name), "%s.hog", program_name);
   vg_object_name (VG_ADDR_VOID, hog_activity, name);
 
   /* We give the main thread and the hog the same priority and
@@ -538,7 +537,7 @@ int main() {
 #define ITERATIONS 100
   for (iter = 0; iter < ITERATIONS; iter ++)
     {
-      printf ("Iteration %d\n", iter);
+        printf ("%s: iteration %d\n", program_name, iter);
         for (d = kMinTreeDepth; d <= kMaxTreeDepth; d += 2) {
                 TimeConstruction(d);
         }

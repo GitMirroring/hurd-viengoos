@@ -467,7 +467,11 @@ hurd_activation_handler_normal (struct activation_frame *activation_frame,
 		    /* XXX: Should set si.si_code to SEGV_MAPERR or
 		       SEGV_ACCERR.  */
 
+		    /* XXX: If the call longjmp's out of the signal
+		       handler, there is some state that we have not
+		       cleaned up!  */
 		    pthread_kill_siginfo_np (pthread_self (), si);
+		    debug (0, "Returning from SIGSEGV signal handler...");
 		  }
 		else
 		  debug (5, "Fault handled by catcher.  Resuming");

@@ -1859,7 +1859,7 @@ dispatcher (uintptr_t flags,
 	if (err)
 	  REPLY (err);
 
-	do_debug (4)
+	do_debug (0)
 	  {
 	    const char *op_string = "unknown";
 	    switch (op)
@@ -1892,7 +1892,7 @@ dispatcher (uintptr_t flags,
 		  mode = "normal";
 	      }
 
-	    DEBUG (0, "(%p, %s, 0x%x, %d, %p, %d) (thread in %s)",
+	    DEBUG (4, "(futex: %p, %s, 0x%x, %d, %p, %d) (thread in %s)",
 		   addr1, op_string, val1, val2.value, addr2, val3.value,
 		   mode);
 	  }

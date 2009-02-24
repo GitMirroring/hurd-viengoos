@@ -148,6 +148,9 @@ thread_init (struct thread *thread)
 {
   thread_arch_init (thread);
 
+  debug (1, DEBUG_BOLD ("Creating thread " OBJECT_NAME_FMT),
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread));
+
   thread->init = true;
 }
 

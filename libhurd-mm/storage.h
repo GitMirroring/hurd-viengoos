@@ -82,11 +82,17 @@ extern struct storage storage_alloc (vg_addr_t activity,
 
 /* Frees the storage at STORAGE.  STORAGE must be the address returned
    by storage_alloc (NOT the address provided to storage_alloc).  If
-   UNMAP_NOW is not true, revoking the storage may be delayed.  */
+   UNMAP_NOW is not true, revoking the storage may be delayed.
+
+   NOTE: If UNMAP_NOW is false, the storage is mapped into the address
+   space elsewhere, and that address space is later lazily refilled,
+   no fault may be registered as the storage (which may have been
+   repurposed in the meantime) is still mapped!  */
 extern void storage_free_ (vg_addr_t storage, bool unmap_now);
 #define storage_free(__sf_storage, __sf_unmap_now)			\
   ({									\
-    debug (5, "storage_free (" VG_ADDR_FMT ")", VG_ADDR_PRINTF (__sf_storage)); \
+    debug (5, "storage_free (" VG_ADDR_FMT ")",				\
+	   VG_ADDR_PRINTF (__sf_storage));				\
     storage_free_ (__sf_storage, __sf_unmap_now);			\
   })
 

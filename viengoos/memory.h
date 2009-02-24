@@ -24,6 +24,27 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define PAGES_FMT "%"PRIdPTR" %s"
+#define PAGES_PRINTF(pages)			\
+  ({						\
+    uint64_t p_ = (pages) * PAGESIZE;		\
+    if (p_ > 10 * 1024 * 1024)			\
+      p_ /= 1024 * 1024;			\
+    else if (p_ > 10 * 1024)			\
+      p_ /= 1024;				\
+    p_;						\
+  }),						\
+  ({						\
+    uint64_t p_ = (pages) * PAGESIZE;		\
+    char *s_ = "bytes";				\
+    if (p_ > 10 * 1024 * 1024)			\
+      s_ = "mb";				\
+    else if (p_ > 10 * 1024)			\
+      s_ = "kb";				\
+    s_;						\
+  })
+
+
 /* Forward.  */
 struct activity;
 

@@ -465,7 +465,7 @@ RPC(cap_read, 1, 2, 0,
    number of objects successfully discarded.  Stops after the first
    error.  */
 RPC(object_discarded_clear, 1, 1, 0,
-    /* cap_t activity, cap_t object, */ vg_addr_t, addr,
+    /* cap_t activity, cap_t object, */ vg_addr_t/*[]*/, addr,
     int, count)
 
 /* If the object designated by OBJECT is in memory, discard it.

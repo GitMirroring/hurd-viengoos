@@ -512,12 +512,12 @@ pager_collect (int goal)
       if (m)
 	{
 	  debug (5, DEBUG_BOLD ("Requesting that " OBJECT_NAME_FMT " free "
-				"%d pages.")
-		 " Karma: %d, available: %d, frames: %d",
+				PAGES_FMT" pages.")
+		 " Karma: %d, available: "PAGES_FMT", frames: "PAGES_FMT,
 		 OBJECT_NAME_PRINTF ((struct vg_object *) victim),
-		 goal, victim->free_bad_karma,
-		 ACTIVITY_STATS_LAST (victim)->available_local,
-		 victim->frames_local);
+		 PAGES_PRINTF (goal), victim->free_bad_karma,
+		 PAGES_PRINTF (ACTIVITY_STATS_LAST (victim)->available_local),
+		 PAGES_PRINTF (victim->frames_local));
 
 	  if (! victim->free_goal
 	      && victim->free_bad_karma == 0)

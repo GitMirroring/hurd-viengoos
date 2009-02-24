@@ -1163,7 +1163,7 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
-  printf (DEBUG_BOLD ("\n\nAll tests ran successfully to completion!\n\n"));
+  printf ("\n\n"DEBUG_BOLD ("All tests ran successfully to completion!")"\n\n");
 
   return 0;
 }

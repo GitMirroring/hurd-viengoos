@@ -105,10 +105,10 @@ update_stats (void)
 	dec /= 5 - MIN (ACTIVITY_STATS (activity)->pressure, 4);
 
 	debug (5, "Due to pressure (%d), decreasing frames available "
-	       "to " OBJECT_NAME_FMT " from %d to %d",
+	       "to " OBJECT_NAME_FMT " from "PAGES_FMT" to "PAGES_FMT,
 	       ACTIVITY_STATS (activity)->pressure,
 	       OBJECT_NAME_PRINTF ((struct vg_object *) activity),
-	       frames, frames - dec);
+	       PAGES_PRINTF (frames), PAGES_PRINTF (frames - dec));
 
 	frames -= dec;
       }
@@ -301,17 +301,22 @@ update_stats (void)
 	    free = 0;
 
 	  debug (5, "Period %"PRIdPTR": " OBJECT_NAME_FMT ": "
-		 "alloced: %d of %"PRIdPTR", "
-		 "priority: %d, weight: %d/%"PRIdPTR", prio group frames: %d, "
-		 "claimed: %d, disowned: %d, "
-		 "share: %"PRIdPTR", excess: %"PRIdPTR", unused: %"PRIdPTR", "
-		 "could steal: %"PRIdPTR", could use: %"PRIdPTR", "
-		 "free: %"PRIdPTR", avail: %"PRIdPTR,
+		 "alloced: "PAGES_FMT" of "PAGES_FMT"\n"
+		 "  priority: %d, weight: %d/%"PRIdPTR", "
+		 "prio group frames: "PAGES_FMT"\n"
+		 "  claimed: "PAGES_FMT", disowned: "PAGES_FMT"\n"
+		 "  share: "PAGES_FMT", excess: "PAGES_FMT", unused: "PAGES_FMT"\n"
+		 "  could steal: "PAGES_FMT", could use: "PAGES_FMT"\n"
+		 "  free: "PAGES_FMT", avail: "PAGES_FMT,
 		 period / FREQ,
 		 OBJECT_NAME_PRINTF ((struct vg_object *) activity),
-		 my_alloced, alloced, priority, my_weight, weight, frames,
-		 my_claimed, my_disowned, share, excess, unused,
-		 could_steal, could_use, free, avail);
+		 PAGES_PRINTF (my_alloced), PAGES_PRINTF (alloced),
+		 priority, my_weight, weight,
+		 PAGES_PRINTF (frames),
+		 PAGES_PRINTF (my_claimed), PAGES_PRINTF (my_disowned),
+		 PAGES_PRINTF (share), PAGES_PRINTF (excess), PAGES_PRINTF (unused),
+		 PAGES_PRINTF (could_steal), PAGES_PRINTF (could_use),
+		 PAGES_PRINTF (free), PAGES_PRINTF (avail));
 	  return avail;
 	}
 
@@ -331,10 +336,11 @@ update_stats (void)
 		dec /= 5 - MIN (ACTIVITY_STATS (activity)->pressure_local, 4);
 
 		debug (5, "Due to local pressure (%d), decreasing frames "
-		       "available to " OBJECT_NAME_FMT " from %d to %d",
+		       "available to " OBJECT_NAME_FMT " "
+		       "from "PAGES_FMT" to "PAGES_FMT,
 		       ACTIVITY_STATS (activity)->pressure_local,
 		       OBJECT_NAME_PRINTF ((struct vg_object *) activity),
-		       avail, avail - dec);
+		       PAGES_PRINTF (avail), PAGES_PRINTF (avail - dec));
 
 		avail -= dec;
 
@@ -592,15 +598,18 @@ ager (void)
 	{
 	  /* Make the print atomic.  */
 	  ss_mutex_lock (&kernel_lock);
-	  int a = zalloc_memory + available_list_count (&available);
-	  debug (0, "%"PRIdPTR": %d of %d (%d%%) free; laundry: %d; "
-		 "%d active (%d new); %d inactive (%d new), "
-		 "%d shared unmapped",
+	  uint64_t a = zalloc_memory + available_list_count (&available);
+	  debug (0, "%"PRIdPTR": "PAGES_FMT" of "PAGES_FMT" (%d%%) free\n"
+		 "  laundry: "PAGES_FMT"; "PAGES_FMT" active ("PAGES_FMT" new); "
+		 PAGES_FMT" inactive ("PAGES_FMT" new), "PAGES_FMT" shared unmapped",
 		 period / FREQ,
-		 a, memory_total, (a * 100) / memory_total,
-		 laundry_list_count (&laundry),
-		 active, became_active, inactive, became_inactive,
-		 shared_unmapped);
+		 PAGES_PRINTF (a),
+		 PAGES_PRINTF (memory_total),
+		 (int) ((a * 100) / memory_total),
+		 PAGES_PRINTF (laundry_list_count (&laundry)),
+		 PAGES_PRINTF (active), PAGES_PRINTF (became_active),
+		 PAGES_PRINTF (inactive), PAGES_PRINTF (became_inactive),
+		 PAGES_PRINTF (shared_unmapped));
 	  ss_mutex_unlock (&kernel_lock);
 	}
     }
