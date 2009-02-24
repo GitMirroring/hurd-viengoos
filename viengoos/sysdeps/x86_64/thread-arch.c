@@ -6,6 +6,7 @@
 #include "debug.h"
 #include "activity.h"
 
+#ifndef NDEBUG
 static void
 breakpoint (int argc, char *argv[])
 {
@@ -101,11 +102,14 @@ static struct debug_command breakpoint_command =
     "Set a hardware breakpoint at an address for a thread ([thread] addr).",
     (void (*) (int, char *[])) breakpoint,
   };
+#endif
 
 void
 thread_arch_bootstrap (void)
 {
+#ifndef NDEBUG
   debug_register (&breakpoint_command);
+#endif
 }
 
 void
@@ -186,6 +190,7 @@ thread_resume (void)
 		 [gs] "i" (SEGSEL_GS)
 		: "rbx");
 
+#ifndef NDEBUG
   if (current_thread->debugging_enabled)
     {
       struct dr7
@@ -273,6 +278,7 @@ thread_resume (void)
       uintptr_t disable = 0;
       asm ("mov %0, %%dr7" : : "r" (disable));
     }
+#endif
 
   if (current_thread->regs_restore_all)
     {
