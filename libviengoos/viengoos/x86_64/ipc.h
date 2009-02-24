@@ -33,9 +33,6 @@ vg_ipc_syscall (uintptr_t flags,
   error_t err = 0;
 
   int dummy;
-#ifndef NDEBUG
-  uint64_t ret = __builtin_return_address (0);
-#endif
   __asm__ __volatile__
     ("movq %[recv_inline_cap], %%r8\n\t"
      "movq %[send_activity], %%r9\n\t"
@@ -46,18 +43,13 @@ vg_ipc_syscall (uintptr_t flags,
      "movq %[send_inline_cap], %%r15\n\t"
      "movq %[target_messenger], %%rax\n\t"
      "pushq %%rbp\n\t"
-     "mov %%rcx, %%rbp\n\t"
      "syscall\n\t"
      "popq %%rbp\n\t"
-     : "=a" (err), "=D"(dummy), "=S"(dummy), "=d"(dummy), "=b"(dummy),
-       "=c"(dummy)
+     : "=a" (err), "=D"(dummy), "=S"(dummy), "=d"(dummy), "=b"(dummy)
      : "D" (flags),
        "S" (recv_activity),
        "d" (recv_messenger),
        "b" (recv_buf),
-#ifndef NDEBUG
-       "c" (ret),
-#endif
        [recv_inline_cap] "m" (recv_inline_cap),
        [send_activity] "m" (send_activity),
        [target_messenger] "m" (target_messenger),
@@ -66,7 +58,7 @@ vg_ipc_syscall (uintptr_t flags,
        [send_inline_word1] "m" (send_inline_word1),
        [send_inline_word2] "m" (send_inline_word2),
        [send_inline_cap] "m" (send_inline_cap)
-     : "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15",
+     : "rcx", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15",
        "memory");
 
   return err;

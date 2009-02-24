@@ -87,22 +87,21 @@ static struct debug_command trace_buffer_debug =
     {									\
       if (level <= 4)							\
 	trace_buffer_add (&rpc_trace,					\
-			  "("OBJECT_NAME_FMT"@%"PRIxPTR			\
-			  " %s %"PRIdPTR") " format,			\
+			  "("OBJECT_NAME_FMT" %s %"PRIdPTR") " format, \
 			  OBJECT_NAME_PRINTF ((struct vg_object *) thread), \
-			  user_ret, METHOD, METHOD_ID,			\
+			  METHOD, METHOD_ID,				\
 			  ##args);					\
-      debug (level, "("OBJECT_NAME_FMT"@%"PRIxPTR" %s:%"PRIdPTR") " format, \
+      debug (level, "("OBJECT_NAME_FMT" %s:%"PRIdPTR") " format,	\
 	     OBJECT_NAME_PRINTF ((struct vg_object *) thread),		\
-	     user_ret, METHOD, METHOD_ID, ##args);			\
+	     METHOD, METHOD_ID, ##args);				\
     }									\
   while (0)
 
 #else
 # define DEBUG(level, format, args...)					\
-  debug (level, "("OBJECT_NAME_FMT"@%"PRIxPTR" %s:%"PRIdPTR") " format,	\
-	 OBJECT_NAME_PRINTF ((struct vg_object *) thread),		\
-	 user_ret, METHOD, METHOD_ID, ##args)
+  debug (level, "("OBJECT_NAME_FMT" %s:%"PRIdPTR") " format,	\
+	 OBJECT_NAME_PRINTF ((struct vg_object *) thread),	\
+	 METHOD, METHOD_ID, ##args)
 #endif
 
 void
@@ -116,8 +115,6 @@ server_bootstrap (void)
 bool
 page_fault_handler (struct thread *thread, uintptr_t fault, int access)
 {
-  uintptr_t user_ret = thread_ip (thread);
-
 #define METHOD "pagefault"
 #define METHOD_ID ((uintptr_t) (0))
 
@@ -303,12 +300,6 @@ page_fault_handler (struct thread *thread, uintptr_t fault, int access)
 
   return true;
 }
-
-#ifndef NDEBUG
-extern uintptr_t user_ret;
-#else
-# define user_ret ((uintptr_t) 0)
-#endif
 
 void
 dispatcher (uintptr_t flags,
@@ -1459,8 +1450,6 @@ dispatcher (uintptr_t flags,
 
 	folio_object_content_set (folio,
 				  objects_folio_offset (target), false);
-	memory_object_destroy (principal, target);
-	memory_frame_free ((uintptr_t) target);
 
 	vg_object_discard_reply (activity, reply);
 	break;
