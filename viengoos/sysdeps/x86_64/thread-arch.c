@@ -6,6 +6,10 @@
 #include "debug.h"
 #include "activity.h"
 
+#define S_(x) #x
+#define S(x) S_(x)
+#define CONCAT(a, b) a##b
+
 #ifndef NDEBUG
 static void
 breakpoint (int argc, char *argv[])
@@ -237,9 +241,6 @@ thread_resume (void)
 
       struct dr7 dr7 = { { .raw = 0 } };
 
-#define S_(x) #x
-#define S(x) S_(x)
-#define CONCAT(a, b) a##b
 #define C(n)							\
       if (current_thread->breakpoints[n])			\
 	{							\
