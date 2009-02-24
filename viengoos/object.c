@@ -1215,7 +1215,7 @@ object_desc_claim (struct activity *activity, struct object_desc *desc,
 	  if (desc->activity->free_goal == 0)
 	    /* The activity met the free goal!  */
 	    {
-	      debug (0, DEBUG_BOLD (OBJECT_NAME_FMT " met goal."),
+	      debug (1, DEBUG_BOLD (OBJECT_NAME_FMT " met goal."),
 		     OBJECT_NAME_PRINTF ((struct vg_object *) desc->activity));
 
 	      struct activity *ancestor = desc->activity;
@@ -1260,10 +1260,10 @@ object_desc_claim (struct activity *activity, struct object_desc *desc,
 		{
 		  activity->free_bad_karma = 8;
 
-		  debug (0, DEBUG_BOLD (OBJECT_NAME_FMT
-					" failed to free %d pages."),
+		  debug (1, DEBUG_BOLD (OBJECT_NAME_FMT
+					" failed to free "PAGES_FMT"."),
 			 OBJECT_NAME_PRINTF ((struct vg_object *) activity),
-			 activity->free_goal);
+			 PAGES_PRINTF (activity->free_goal));
 		}
 
 	      struct activity *ancestor = activity;

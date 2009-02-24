@@ -148,7 +148,7 @@ helper (void *arg)
 
     stat_count ++;
     if (stat_count % 10 == 0)
-      debug (0, DEBUG_BOLD ("Period %d"), stat_count);
+      debug (5, DEBUG_BOLD ("Period %d"), stat_count);
   }
 
   if (have_a_hog)
@@ -537,7 +537,8 @@ int main() {
 #define ITERATIONS 100
   for (iter = 0; iter < ITERATIONS; iter ++)
     {
-        printf ("%s: iteration %d\n", program_name, iter);
+        if (iter % 10 == 0)
+	  printf ("%s: iteration %d\n", program_name, iter);
         for (d = kMinTreeDepth; d <= kMaxTreeDepth; d += 2) {
                 TimeConstruction(d);
         }

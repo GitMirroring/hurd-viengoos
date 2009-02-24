@@ -346,7 +346,6 @@ main (int argc, char *argv[])
     printf ("ok.\n");
   }
 
-#if 0
   {
     int done = 0;
     char stack[0x1000];
@@ -398,7 +397,6 @@ main (int argc, char *argv[])
 
     printf ("ok.\n");
   }
-#endif
 
   {
     printf ("Checking pthread library... ");

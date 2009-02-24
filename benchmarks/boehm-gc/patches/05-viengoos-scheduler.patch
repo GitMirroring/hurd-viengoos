@@ -342,7 +342,7 @@ diff -urp -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.i
 +		(uint64_t) old_avail / 1024 / 1024,
 +		(uint64_t) GC_available_bytes / 1024 / 1024,
 +		(uint64_t) THRESHOLD / 1024 / 1024);
-+      if (info.event == vg_activity_info_pressure)
++      if (0 && info.event == vg_activity_info_pressure)
 +	printf ("pages to free: %d mb\n",
 +		info.pressure.amount * (PAGESIZE / 1024) / 1024);
 +    }
