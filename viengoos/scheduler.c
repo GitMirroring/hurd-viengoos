@@ -28,7 +28,7 @@
 #define SHOW_THREAD_STATE_TRANSITIONS 5
 
 /* 100 milliseconds.  */
-#define TS (100 * 1000 * 1000)
+#define TS (100 * 1000)
 
 struct thread *current_thread;
 /* When CURRENT_THREAD was scheduled.  */
@@ -72,7 +72,7 @@ deschedule_current_thread (bool suspend)
   assert (current_thread->state == THREAD_RUNNING
 	  || current_thread->state == THREAD_SUSPENDED);
 
-  int delta = time_data.ns_since_boot - quantum_start;
+  int delta = (time_data.ns_since_boot - quantum_start) / 1000;
   current_thread->time -= delta;
   current_thread->total_time += delta;
   if (suspend || current_thread->state == THREAD_SUSPENDED)

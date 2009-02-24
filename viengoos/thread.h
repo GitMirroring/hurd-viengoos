@@ -93,7 +93,7 @@ struct thread
   enum thread_state state;
   struct list_node run_queue_node;
 
-  /* The amount of time, in nanoseconds, allocated to this thread.  */
+  /* The amount of time, in milliseconds, allocated to this thread.  */
   int time;
   uint64_t last_payout;
   uint64_t total_time;

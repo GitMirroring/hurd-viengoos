@@ -76,7 +76,7 @@ thread_dump (int argc, char *argv[])
 	  "utcb: "VG_CAP_FMT"\n"
 	  "\n"
 	  "state: %d\n"
-	  "time: %d ns (last payout at %ld.%09ld s)\n"
+	  "time: %d ms (last payout at %ld.%09ld s)\n"
 	  "total time: %ld.%09ld s\n"
 	  "\n"
 	  "last fault:\n",
