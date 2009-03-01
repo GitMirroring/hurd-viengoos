@@ -504,6 +504,10 @@ ager (void)
 	      shared_unmapped ++;
 	    }
 	  desc->floating = true;
+	  /* Mark it as unshared.  If multiple principles use it, it
+	     will again be marked as shared.  However, until then,
+	     don't repeatedly unmap it.  That's just a waste.  */
+	  desc->shared = false;
 	}
 
       /* Update the status bits.  If ALSO_UNMAP is true, also unmap
