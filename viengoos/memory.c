@@ -252,17 +252,7 @@ memory_add (uintptr_t start, uintptr_t end)
   if (first || start < first_frame)
     first_frame = start;
   if (first || end - (PAGESIZE - 1) > last_frame)
-    {
-      debug (0, "Extending last frame from %p to %p",
-	     last_frame, end - (PAGESIZE - 1));
-      /* XXX: Grub2 reports the wrong ranges.  This is another
-	 workaround when memory is freed later (e.g., when freeing the
-	 multboot info record).  */
-      if (! object_descs)
-	last_frame = end - (PAGESIZE - 1);
-      else
-	end = last_frame;
-    }
+    last_frame = end - (PAGESIZE - 1);
 
   uintptr_t start_reservation;
   uintptr_t end_reservation;

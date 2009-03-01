@@ -645,18 +645,6 @@ vm_init (void)
 			false, false));
 	  pdp.allocated ++;
 
-	  /* XXX: Grub doesn't report all the memory in the system.
-	     This wouldn't be too bad except that it stores some of
-	     its data structures in that memory!  Here we "round up"
-	     to the next gig.  This gets all the memory.  */
-	  uintptr_t last_frame_temp = last_frame;
-	  if ((uintptr_t) phys_to_kv ((uintptr_t) base) + gb - 1 > last_frame)
-	    {
-	      last_frame = (uintptr_t) phys_to_kv ((uintptr_t) base) + gb - 1;
-	      debug (0, "Setting last frame to %"PRIxPTR" -> %"PRIxPTR,
-		     last_frame_temp, last_frame);
-	    }
-
 	  int i;
 	  for (i = 0;
 	       i < PTES && base <= kv_to_phys ((void *) last_frame);
@@ -685,8 +673,6 @@ vm_init (void)
 
 	  debug (0, "i: %d, base: %"PRIxPTR", last_frame_phys: %"PRIxPTR,
 		 i, base, kv_to_phys ((void *) last_frame));
-
-	  last_frame = last_frame_temp;
 
 	  page_table_check (&pdir[j], false);
 	}

@@ -87,15 +87,17 @@ debug_dump (void)
 
   if (CHECK_FLAG (mbi->flags, 6))
     {
-      memory_map_t *mmap;
-      int nr = 1;
+      memory_map_t *mmap = (memory_map_t *) (uintptr_t) mbi->mmap_addr;
+      debug (5, "mmap at %p, %"PRId32" bytes\n", mmap, mbi->mmap_length);
 
-      for (mmap = (memory_map_t *) (uintptr_t) mbi->mmap_addr;
+      int nr;
+      for (mmap = (memory_map_t *) (uintptr_t) mbi->mmap_addr, nr = 1;
 	   (uint64_t) mmap < mbi->mmap_addr + mbi->mmap_length;
 	   mmap = (memory_map_t *) ((uint64_t) mmap
-				    + mmap->size + sizeof (mmap->size)))
+				    + mmap->size + sizeof (mmap->size)),
+	     nr ++)
 	debug (1, "Memory Map %i: Type %i, Base 0x%lx, Length 0x%lx",
-	       nr++, mmap->type, mmap->base_addr, mmap->length);
+	       nr, mmap->type, mmap->base_addr, mmap->length);
     }
 }
 
@@ -247,16 +249,72 @@ memory_configure (void)
   do_debug (3)
     memory_reserve_dump ();
 
-  if (CHECK_FLAG (mbi->flags, 0))
+#define GB (UINT64_C(1) << 30)
+  if (CHECK_FLAG (mbi->flags, 6))
     {
       /* phys_to_kv assumes that first_frame and last_frame are set up
 	 correctly.  memory_add changes these.  To avoid triggering an
 	 assert in phys_to_kv, we collect all the regions we will add
 	 and then call memory_add.  */
+
+      memory_map_t *mmap = (memory_map_t *) (uintptr_t) mbi->mmap_addr;
+      int count = 0;
+      for (mmap = (memory_map_t *) (uintptr_t) mbi->mmap_addr;
+	   (uint64_t) mmap < mbi->mmap_addr + mbi->mmap_length;
+	   mmap = (memory_map_t *) ((uint64_t) mmap
+				    + mmap->size + sizeof (mmap->size)))
+	if (mmap->type == 1)
+	  {
+	    count ++;
+
+	    /* We need to do some acrobatics: physical memory is not
+	       mapped to kernel virtual memory contiguously: the first
+	       2GB of physical memory are mapped to the top 2 GB of
+	       virtual memory and the next 62 GB of physical are mapped
+	       to the first 62 GB of the top 64GB.  We need to do this
+	       because we compile with -mcmodel=kernel.  */
+	    if (mmap->base_addr < 2 * GB
+		&& mmap->base_addr + mmap->length > 2 * GB)
+	      count ++;
+	  }
+
       struct
       {
-	uintptr_t start;
-	uintptr_t end;
+	void *start;
+	void *end;
+      } regions[count], *region = &regions[0], *r;
+
+      int nr;
+      for (mmap = (memory_map_t *) (uintptr_t) mbi->mmap_addr;
+	   (uint64_t) mmap < mbi->mmap_addr + mbi->mmap_length;
+	   mmap = (memory_map_t *) ((uint64_t) mmap
+				    + mmap->size + sizeof (mmap->size)))
+	if (mmap->type == 1)
+	  {
+	    region->start = phys_to_kv (mmap->base_addr);
+	    if (mmap->base_addr < 2 * GB
+		&& mmap->base_addr + mmap->length > 2 * GB)
+	      {
+		region->end = phys_to_kv (2 * GB - 1);
+		region ++;
+		region->start = phys_to_kv (2 * GB);
+	      }
+	    region->end = phys_to_kv (mmap->base_addr + mmap->length - 1);
+
+	    region ++;
+	  }
+
+      for (r = &regions[0]; r != region; r ++)
+	memory_add ((uintptr_t) r->start, (uintptr_t) r->end);
+    }
+  else if (CHECK_FLAG (mbi->flags, 0))
+    {
+      /* Refer to the comments above to understand what is going on
+	 here.  */
+      struct
+      {
+	void *start;
+	void *end;
       } regions[3], *region = &regions[0], *r;
 
 #define LOWER_MEMORY_START 0
@@ -275,13 +333,6 @@ memory_configure (void)
 	  uintptr_t mem = mbi->mem_upper * 1024;
 	  mem &= ~(PAGESIZE - 1);
 
-	  /* We need to do some acrobatics: physical memory is not
-	     mapped to kernel virtual memory contiguously: the first
-	     2GB of physical memory are mapped to the top 2 GB of
-	     virtual memory and the next 62 GB of physical are mapped
-	     to the first 62 GB of the top 64GB.  We need to do this
-	     because we compile with -mcmodel=kernel.  */
-#define GB (UINT64_C(1) << 30)
 	  if (UPPER_MEMORY_START + mem > 2 * GB)
 	    {
 	      region->start = phys_to_kv (UPPER_MEMORY_START);
@@ -300,7 +351,7 @@ memory_configure (void)
 	    }
 
 	  for (r = &regions[0]; r != region; r ++)
-	    memory_add (r->start, r->end);
+	    memory_add ((uintptr_t) r->start, (uintptr_t) r->end);
 	}
     }
 

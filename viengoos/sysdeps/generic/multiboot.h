@@ -116,6 +116,6 @@ typedef struct memory_map
   uint64_t base_addr;
   uint64_t length;
   uint32_t type;
-} memory_map_t;
+} __attribute__ ((packed)) memory_map_t;
 
 #endif /* ! ASM */
