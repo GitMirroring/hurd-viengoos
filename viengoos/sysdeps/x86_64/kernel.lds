@@ -20,14 +20,14 @@
 
 OUTPUT_FORMAT("elf64-x86-64")
 
-/* The load address of the boot part of the kernel image.  */
-boot_load_addr = 1M;
+/* The load address of the boot part of the kernel image.  We map the
+kernel code using a superpage.  As such, this should not cover the
+first superpage, which includes very low memory with non-default
+memory attributes, which interferes with tlb management.  */
+boot_load_addr = 2M;
 
 /* The alignment of the main part of the kernel image.  */
 kernel_align = 4M;
-
-/* The minimum stack size, we pick 2 KB. */
-min_stack_size = 2K;
 
 /* The kernel is compiled with -mcmodel=kernel.  This requires that
 the kernel run in the negative 2 GB of the address space.  */
