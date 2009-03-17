@@ -74,7 +74,7 @@ typedef struct vg_addr vg_addr_t;
   { .raw = ((((prefix_) << 1) | 1) << (VG_ADDR_BITS - (depth_))) }
 
 #define VG_ADDR_VOID ((struct vg_addr) { UINT64_C(0) })
-#define VG_ADDR_EQ(a, b) (a.raw == b.raw)
+#define VG_ADDR_EQ(a, b) ((a).raw == (b).raw)
 #define VG_ADDR_IS_VOID(a) (VG_ADDR_EQ (a, VG_ADDR_VOID))
 
 /* Return ADDR_'s depth.  */
