@@ -343,24 +343,49 @@ main (int argc, char *argv[])
 
 
   /* Wait for all activities to die.  */
-  for (i = 0; i < module_count; i ++)
+  void *waiter (void *arg)
+  {
+    int i = (uintptr_t) arg;
+
+    uintptr_t rt = -1;
+    vg_object_reply_on_destruction (root_activity,
+				    thread[i], &rt);
+
+    vg_addr_t folio = vg_addr_chop (activities[i], VG_FOLIO_OBJECTS_LOG2);
+    int index = vg_addr_extract (activities[i], VG_FOLIO_OBJECTS_LOG2);
+
+    error_t err;
+    err = vg_folio_object_alloc (VG_ADDR_VOID, folio, index,
+				 vg_cap_void, VG_OBJECT_POLICY_VOID,
+				 (uintptr_t) rt,
+				 NULL, NULL);
+    if (err)
+      debug (0, "deallocating object: %d", err);
+
+    debug (0, "%s exited with %d", modules[i].name, (int) rt);
+
+    return 0;
+  }
+
+  if (module_count == 1)
+    waiter ((void *) 0);
+  else
     {
-      uintptr_t rt = -1;
-      vg_object_reply_on_destruction (root_activity,
-				      thread[i], &rt);
+      pthread_t tids[module_count];
+      int i;
+      for (i = 0; i < module_count; i ++)
+	{
+	  error_t err;
+	  err = pthread_create (&tids[i], NULL, waiter, (void *) (uintptr_t) i);
+	  if (err)
+	    panic ("Creating thread: %d", err);
+	}
 
-      vg_addr_t folio = vg_addr_chop (activities[i], VG_FOLIO_OBJECTS_LOG2);
-      int index = vg_addr_extract (activities[i], VG_FOLIO_OBJECTS_LOG2);
-
-      error_t err;
-      err = vg_folio_object_alloc (VG_ADDR_VOID, folio, index,
-				   vg_cap_void, VG_OBJECT_POLICY_VOID,
-				   (uintptr_t) rt,
-				   NULL, NULL);
-      if (err)
-	debug (0, "deallocating object: %d", err);
-
-      debug (0, "%s exited with %d", modules[i].name, (int) rt);
+      for (i = 0; i < module_count; i ++)
+	{
+	  void *ret;
+	  pthread_join (tids[i], &ret);
+	}
     }
 
   if (gather_stats)
