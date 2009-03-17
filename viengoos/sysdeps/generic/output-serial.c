@@ -160,11 +160,14 @@ serial_init (struct output_driver *device, const char *driver_cfg)
   inb (UART_LSR);
   inb (UART_MSR);
 
+#ifndef NDEBUG
+  /* If the user presses ESC, break in to the debugger.  */
   if (! driver)
     {
       driver = device;
       bottom_half_register (&check_for_escape_bottom_half);
     }
+#endif
 }
 
 
