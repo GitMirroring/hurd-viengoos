@@ -46,7 +46,7 @@
 # define CUSTOM
 #endif
 
-#ifndef RM_INTERN
+#if !defined (RM_INTERN) && !defined(NDEBUG)
 # include <hurd/trace.h>
 
 # ifdef CUSTOM
