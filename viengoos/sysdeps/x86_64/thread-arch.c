@@ -167,6 +167,7 @@ thread_resume (void)
   }
 #endif
 
+  vm_as_install (current_thread);
 
 #ifndef NDEBUG
   if (current_thread->pml4)
