@@ -6,7 +6,7 @@ Tweak the configuration.
 
 diff -urp -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.in gc/include/private/gcconfig.h gc.new/include/private/gcconfig.h
 --- gc/include/private/gcconfig.h	2007-06-29 02:00:09.000000000 +0200
-+++ gc.new/include/private/gcconfig.h	2009-02-23 22:59:56.000000000 +0100
++++ gc.new/include/private/gcconfig.h	2009-03-05 23:12:04.000000000 +0100
 @@ -451,7 +451,28 @@
  #     define  HURD
  #     define  I386
@@ -63,3 +63,12 @@ diff -urp -x config.guess -x config.sub -x 'aclocal*' -x configure -x Makefile.i
  #   endif
  #   ifdef DARWIN
  #     define OS_TYPE "DARWIN"
+@@ -1842,6 +1855,8 @@
+ #   define CACHE_LINE_SIZE 64
+ #   ifdef LINUX
+ #	define OS_TYPE "LINUX"
++#       define USE_MMAP
++#       define USE_MUNMAP
+ #       define LINUX_STACKBOTTOM
+ #       if !defined(GC_LINUX_THREADS) || !defined(REDIRECT_MALLOC)
+ #	    define MPROTECT_VDB
