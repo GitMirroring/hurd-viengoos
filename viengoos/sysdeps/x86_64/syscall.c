@@ -24,8 +24,8 @@
 #include "thread.h"
 #include "bottom-half.h"
 
-static void __attribute__ ((used))
-returner (void)
+void __attribute__ ((used))
+return_to_user_land (void)
 {
   for (;;)
     {
@@ -117,7 +117,7 @@ dummy (void)
      /* Zero the frame pointer and push a return address of 0.  */
      "xor %%rbp, %%rbp\n\t"
      "cld\n\t"
-     "lea returner, %%rax\n\t"
+     "lea return_to_user_land, %%rax\n\t"
      "pushq %%rax\n\t"
      "jmp dispatcher\n\t"
      :: [save_area_offset]"n"(offsetof (struct thread, regs)));

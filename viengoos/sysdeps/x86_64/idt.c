@@ -318,7 +318,7 @@ dummy (void)
        /* No return address.  */
        "  pushq $0\n\t"
        "  cld\n\t"
-       "  jmp thread_resume\n\t"
+       "  jmp return_to_user_land\n\t"
        :: [save_area_restore_all_end]
 	    "n"(((uintptr_t) &((struct thread *)0)->regs_restore_all)+8),
 	  [save_area_rax_offset]"n"(offsetof (struct thread, regs[RAX])));
