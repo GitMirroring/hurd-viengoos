@@ -898,6 +898,9 @@ dispatcher (uintptr_t flags,
   else
     thread_suspend (thread);
 
+  do_debug (1)
+    profile_start (label, vg_method_id_string (label), NULL);
+
   error_t err;
   switch (label)
     {
@@ -1449,20 +1452,46 @@ dispatcher (uintptr_t flags,
 
     case VG_object_discard:
       {
-	err = vg_object_discard_send_unmarshal (message, NULL);
+	bool mark_discarded;
+	vg_addr_t first;
+	err = vg_object_discard_send_unmarshal (message,
+						&mark_discarded, &first,
+						NULL);
 	if (err)
 	  REPLY (err);
 
 	DEBUG (4, VG_ADDR_FMT, VG_ADDR_PRINTF (target_messenger));
 
-	struct vg_folio *folio = objects_folio (principal, target);
+	vg_addr_t *addr = (void *) vg_message_data (message)
+	  + 2 * sizeof (uintptr_t);
+	assert (VG_ADDR_EQ (*addr, first));
 
-	folio_object_content_set (folio,
-				  objects_folio_offset (target), false);
-	memory_object_destroy (principal, target);
-	memory_frame_free ((uintptr_t) target);
+	int count = ((vg_message_data_count (message) - 2 * sizeof (uintptr_t))
+		     / sizeof (vg_addr_t));
+	int i;
+	for (i = 0; i < count; i ++)
+	  {
+	    struct vg_cap cap = CAP (target_root, addr[i], -1, true);
+	    if (cap.type == vg_cap_void)
+	      /* It may already be discarded.  */
+	      continue;
+	    if (vg_cap_type_weak_p (cap.type))
+	      REPLY (EPERM);
 
-	vg_object_discard_reply (activity, reply);
+	    struct vg_object *object = vg_cap_to_object (principal, &cap);
+	    struct vg_folio *folio = objects_folio (principal, object);
+	    int offset = objects_folio_offset (object);
+
+	    folio_object_content_set (folio, offset, false);
+
+	    memory_object_destroy (principal, object);
+	    memory_frame_free ((uintptr_t) object);
+
+	    if (mark_discarded)
+	      folio_object_discarded_set (folio, offset, true);
+	  }
+
+	vg_object_discard_reply (activity, reply, i);
 	break;
       }
 
@@ -2070,6 +2099,9 @@ dispatcher (uintptr_t flags,
       DEBUG (1, "Didn't handle message with label %"PRIdPTR, label);
       break;
     }
+
+  do_debug (1)
+    profile_end (label);
 }
 
 

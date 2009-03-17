@@ -465,7 +465,7 @@ mdestroy (struct map *map)
 	{
 	  next = hurd_btree_storage_desc_next (node);
 
-	  storage_free (node->storage, false);
+	  storage_free (node->storage, true);
 
 #ifndef NDEBUG
 	  /* When reallocating, we expect that the node field is 0.
@@ -508,7 +508,7 @@ mdestroy (struct map *map)
 			> map->offset + map->region.length - 1))
 		  break;
 
-		storage_free (storage_desc->storage, false);
+		storage_free (storage_desc->storage, true);
 
 		hurd_btree_storage_desc_detach (storage_descs, storage_desc);
 #ifndef NDEBUG
@@ -573,6 +573,62 @@ advise (struct pager *pager,
     {
     case pager_advice_dontneed:
       {
+	profile_region ("madvise(dontneed)");
+
+	struct hurd_message_buffer *mb = NULL;
+	int discards = 0;
+	void queue_clear (vg_addr_t addr)
+	{
+	  if (mb
+	      && (VG_ADDR_IS_VOID (addr)
+		  || vg_message_space (mb->request) < sizeof (vg_addr_t)))
+	    {
+	      hurd_activation_message_register (mb);
+	      error_t err = vg_ipc (VG_IPC_RECEIVE | VG_IPC_SEND
+				    | VG_IPC_RECEIVE_ACTIVATE
+				    | VG_IPC_SEND_SET_THREAD_TO_CALLER
+				    | VG_IPC_SEND_SET_ASROOT_TO_CALLERS
+				    | VG_IPC_RECEIVE_SET_THREAD_TO_CALLER
+				    | VG_IPC_RECEIVE_SET_ASROOT_TO_CALLERS,
+				    VG_ADDR_VOID,
+				    mb->receiver_strong, VG_ADDR_VOID,
+				    VG_ADDR_VOID, VG_ADDR_VOID,
+				    mb->sender, VG_ADDR_VOID);
+	      if (err)
+		hurd_activation_message_unregister (mb);
+	      else
+		{
+		  int i;
+		  err = vg_object_discard_reply_unmarshal (mb->reply, &i);
+		  assert (! err);
+		  assert (i == discards);
+		}
+
+	      hurd_message_buffer_free (mb);
+	      mb = NULL;
+	      discards = 0;
+	    }
+
+	  if (VG_ADDR_IS_VOID (addr))
+	    return;
+
+	  if (! mb)
+	    {
+	      mb = hurd_message_buffer_alloc ();
+
+	      vg_object_discard_receive_marshal (mb->reply);
+	      vg_object_discard_send_marshal (mb->request, false, addr,
+					      mb->receiver);
+	      discards = 1;
+	    }
+	  else
+	    {
+	      vg_message_append_data (mb->request,
+				      sizeof (addr), (void *) &addr);
+	      discards ++;
+	    }
+	}
+
 	uintptr_t offset[2];
 	offset[0] = start | 1;
 	offset[1] = length;
@@ -598,13 +654,13 @@ advise (struct pager *pager,
 		      || storage_desc->offset >= start + length)
 		    break;
 
-		  error_t err;
-		  err = vg_object_discard (anon->activity,
-					   storage_desc->storage);
-		  if (err)
-		    panic ("err: %d", err);
+		  queue_clear (storage_desc->storage);
 		}
 	  }
+
+	queue_clear (VG_ADDR_VOID);
+
+	profile_region_end ();
 
 	break;
       }

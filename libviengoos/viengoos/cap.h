@@ -472,8 +472,10 @@ RPC(object_discarded_clear, 1, 1, 0,
    OBJECT must have write authority.  This does not set the object's
    discarded bit and thus does not result in a fault.  Instead, the
    next access will see, e.g., zero-filled memory.  */
-RPC(object_discard, 0, 0, 0
-    /* cap_t activity, cap_t object, */)
+RPC(object_discard, 2, 1, 0
+    /* cap_t activity, cap_t object, */,
+    bool, mark_discarded, vg_addr_t/*[]*/, addr,
+    int, count)
 
 enum
 {
