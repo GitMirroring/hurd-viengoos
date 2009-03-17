@@ -211,7 +211,6 @@ schedule (struct thread *thread)
   /* Mark THREAD as running.  */
   thread->state = THREAD_RUNNING;
 
-  vm_as_install (thread);
   current_thread = thread;
 }
 
