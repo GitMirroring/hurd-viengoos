@@ -61,8 +61,9 @@
 # endif
 #endif
 
-#ifndef NPROFILE
-# include "../viengoos/debug.h"
+#ifdef RM_INTERN
+# ifndef NPROFILE
+#  include "../viengoos/debug.h"
 
 static void
 profile_command (int argc, char *argv[])
@@ -78,6 +79,7 @@ static struct debug_command profile_debug =
     .function = profile_command
   };
 
+# endif
 #endif
 
 static inline uint64_t
@@ -170,8 +172,10 @@ profile_block (void)
   /* New thread.  */
 
 #ifdef RM_INTERN
+# ifndef NPROFILE
   if (thread_count == 0)
     debug_register (&profile_debug);
+# endif
 #endif
 
   i = __sync_fetch_and_add (&thread_count, 1);
