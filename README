@@ -1,7 +1,7 @@
 The GNU Hurd
 ============
 
-This is not the GNU Hurd.  But it might become it at some day.
+This is not the GNU Hurd.  But it might become it some day.
 
 How to build
 ------------
@@ -31,8 +31,7 @@ $ cd ../build/
 $ ../configure --host=x86_64-pc-viengoos-gnu --with-newlib
 $ make [to build the cross compiler]
 $ make [to build Viengoos proper]
-$ mkdir /l4/boot
-$ install -s laden/laden /install-directory/boot
+$ mkdir /install-directory/boot
 $ install -s viengoos/viengoos /install-directory/boot
 $ install -s hieronymus/hieronymus /install-directory/boot
 
@@ -60,19 +59,17 @@ Also, the header files are a good source of documentation.
 Booting
 -------
 
-GRUB can boot Viengoos.  Set up GRUB to boot laden as the kernel, and
-load viengoos and hieronymus as modules (in that order).
+GRUB 2 can boot Viengoos.  Set up GRUB 2 to boot viengoos as a
+multiboot kernel and hieronymus as a module (in that order).
 
-Try the debug option to laden (-D) and viengoos (-D 3) to see some
-output from them.  They are relatively silent by default.
+Here is an example stanza for a grub.cfg file:
 
-Here is an example menu.lst file for GNU GRUB:
+menuentry "Viengoos Fast" {
+    multiboot /install-directory/boot/viengoos -D 3 -o serial
+    module /install-directory/boot/hieronymus
+}
 
-title Viengoos
-root (hd0,0)
-kernel /boot/laden -D
-module /boot/viengoos -D 3
-module /boot/hieronymus -D 3
+Output will be on the first serial port (115.2kbps, 8N1).
 
 
 Using the Cross-Compiler
