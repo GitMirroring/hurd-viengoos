@@ -122,6 +122,7 @@ serial_init (struct output_driver *device, const char *driver_cfg)
 	    token = NULL;
 	  else
 	    {
+	      token = cfg;
 	      while (*cfg && *cfg != ',' )
 		cfg ++;
 	      if (*cfg == 0)
