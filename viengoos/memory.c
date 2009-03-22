@@ -235,11 +235,11 @@ memory_is_reserved (uintptr_t start, uintptr_t end,
 void
 memory_add (uintptr_t start, uintptr_t end)
 {
-  assert ((start & (PAGESIZE - 1)) == 0);
-  assert ((end & (PAGESIZE - 1)) == (PAGESIZE - 1));
-
   debug (0, "Request to add physical memory 0x%"PRIxPTR"-0x%"PRIxPTR"",
 	 start, end);
+
+  assert ((start & (PAGESIZE - 1)) == 0);
+  assert ((end & (PAGESIZE - 1)) == (PAGESIZE - 1));
 
   if (start == 0)
     /* Just drop the page at address 0.  */
