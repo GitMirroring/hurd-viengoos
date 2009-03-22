@@ -90,6 +90,7 @@ serial_init (struct output_driver *device, const char *driver_cfg)
       if (*cfg == 0)
 	done = true;
       *cfg = 0;
+      cfg ++;
 
       while (token)
 	{
@@ -126,6 +127,7 @@ serial_init (struct output_driver *device, const char *driver_cfg)
 	      if (*cfg == 0)
 		done = true;
 	      *cfg = 0;
+	      cfg ++;
 	    }
 	}
     }
