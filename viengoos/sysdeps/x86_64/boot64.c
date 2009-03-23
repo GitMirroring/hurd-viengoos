@@ -291,15 +291,19 @@ memory_configure (void)
 				    + mmap->size + sizeof (mmap->size)))
 	if (mmap->type == 1)
 	  {
-	    region->start = phys_to_kv (mmap->base_addr);
-	    if (mmap->base_addr < 2 * GB
-		&& mmap->base_addr + mmap->length > 2 * GB)
+	    /* Round up to a multiple of 4k.  */
+	    uint64_t s = (mmap->base_addr + PAGESIZE - 1) & ~(PAGESIZE - 1);
+	    /* Round down to a multiple of 4k.  */
+	    uint64_t e = (mmap->base_addr + mmap->length) & ~(PAGESIZE - 1);
+	    
+	    region->start = phys_to_kv (s);
+	    if (s < 2 * GB && e > 2 * GB)
 	      {
 		region->end = phys_to_kv (2 * GB - 1);
 		region ++;
 		region->start = phys_to_kv (2 * GB);
 	      }
-	    region->end = phys_to_kv (mmap->base_addr + mmap->length - 1);
+	    region->end = phys_to_kv (e - 1);
 
 	    region ++;
 	  }
